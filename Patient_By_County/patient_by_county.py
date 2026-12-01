@@ -120,7 +120,7 @@ def build_query(patient: Iterator) -> str:
 
 def count_patient_counties(patients: Iterator):
     county_counter: Counter = collections.Counter()
-    for patient in list(patients)[:5]:
+    for patient in patients:
         # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
         time.sleep(0.37)
         try:

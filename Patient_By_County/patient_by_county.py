@@ -148,12 +148,12 @@ def count_patient_counties(patients: Iterator):
             if "https://opencagedata.com/pricing" in result:
                 break
         except RateLimitExceededError as e:
-            print(f"""\
+            print(f"""{CONST.RED}\
                 === === === === ===
                 !RATE LIMIT EXCEEDED!
                 === === === === ===
                 {e}
-                """)
+                {CONST.RESET}""")
             sys.exit(429)
     return county_counter
 

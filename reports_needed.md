@@ -14,5 +14,5 @@
  - do all clients, regardless of status
 
 total citizen in douglas county: 154,293
-19.3% of adults took medication for their mental health and 14.0% received counseling or therapy from a mental health professional in 2024
+14.0% received counseling or therapy from a mental health professional in 2024
 https://www.cdc.gov/nchs/products/databriefs/db564.htm

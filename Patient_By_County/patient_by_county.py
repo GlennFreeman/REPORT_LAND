@@ -1,0 +1,146 @@
+import datetime
+import itertools
+import os
+import pathlib
+import sys
+import time
+import zoneinfo
+from collections import Counter
+from collections.abc import Iterator
+from datetime import tzinfo
+from pathlib import Path
+from typing import Final, final
+
+import ibis
+from dotenv import load_dotenv
+from ibis.backends import BaseBackend
+from ibis.expr.api import Table
+from msgspec import Struct
+from opencage.geocoder import OpenCageGeocode, RateLimitExceededError
+
+load_dotenv()
+ibis.options.interactive = True
+con: BaseBackend = ibis.duckdb.connect()
+
+
+@final
+class _Constants(Struct, frozen=True, kw_only=True):
+    FILE_NAME: Final[str] = pathlib.Path(__file__).name
+    DIRECTORY: Final[Path] = pathlib.Path(__file__).parent
+    TIMEZONE: Final[tzinfo] = (
+        datetime.datetime.now().astimezone().tzinfo
+        or zoneinfo.ZoneInfo("America/New_York")
+    )
+    START_TIME: Final[str] = datetime.datetime.now(TIMEZONE).strftime(
+        "📆 %Y／%m／%d ⋯ ⏰ %H：%M：%S"
+    )
+    LOG_FILE: Final[Path] = DIRECTORY / "_0_LOGS" / f"🗐{START_TIME}.log"
+    INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
+    OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
+
+    OPEN_CAGE_GEOCODE_CYCLE: Iterator[OpenCageGeocode] = itertools.cycle(
+        [
+            OpenCageGeocode(os.environ["OPEN_CAGE_API_KEY_1"]),
+            OpenCageGeocode(os.environ["OPEN_CAGE_API_KEY_2"]),
+            OpenCageGeocode(os.environ["OPEN_CAGE_API_KEY_3"]),
+        ]
+    )
+
+    @final
+    def __post_init__(self):
+        self.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        self.INPUT_DIR.mkdir(parents=True, exist_ok=True)
+        self.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    @final
+    def __repr__(self) -> str:
+        return f"<_Constants file='{self.FILE_NAME}' start='{self.START_TIME}'>"
+
+    @final
+    def __str__(self) -> str:
+        return self.__repr__()
+
+
+CONST: Final[_Constants] = _Constants()
+
+
+def build_query(patient: Iterator) -> str:
+    address: list[str] = list(patient)
+    query: list[str] = [address[1].strip()]
+    if address[2].strip() not in (0, "NULL", "0", None):
+        query.append(address[2].strip())
+    if address[3].strip() not in (0, "NULL", "0", None):
+        query.append(address[3].strip())
+    if address[4].strip() not in (0, "NULL", "0", "", None):
+        query.append(address[4].strip())
+    return ", ".join(query)
+
+
+def count_patient_counties(patients: Iterator):
+    for patient in list(patients)[:2]:
+        time.sleep(
+            0.37
+        )  # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
+        try:
+            open_cage_query: str = build_query(patient)
+            result: dict = next(
+                CONST.OPEN_CAGE_GEOCODE_CYCLE
+            ).geocode(
+                open_cage_query,
+                bounds="-125.46387,24.92629,-66.44531,49.15297",  # rough box containing usa (no alaska or hawaii)
+                countrycode="us",
+                language="en",
+                no_annotations=1,
+                proximity="33.719065,-84.771100",  # geolocation of dops)
+            )
+
+            county: str = (
+                result[0]["components"]["county"].title().replace("County", "").strip()
+            )
+
+            print(f"{county}: {open_cage_query}")
+
+            if "https://opencagedata.com/pricing" in result:
+                break
+        except RateLimitExceededError as e:
+            print(f"""\
+                === === === === ===
+                !RATE LIMIT EXCEEDED!
+                === === === === ===
+                {e}
+                """)
+            sys.exit(429)
+
+
+def get_patients_from_csv(file: Path) -> Iterator:
+    t: Table = con.read_csv(file, encoding="utf-16")
+
+    return t.to_polars().iter_rows()
+
+
+def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
+    match stem:
+        case str():
+            return max(
+                dir.glob(f"*{stem}*"),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+        case Path():
+            return max(
+                dir.glob(f"*{stem.stem}*"),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+        case _:
+            return max(
+                (f for f in dir.iterdir() if f.is_file()),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+
+
+def main() -> None:
+    patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
+    Counties_Count: Counter = count_patient_counties(patients)
+
+
+if __name__ == "__main__":
+    main()

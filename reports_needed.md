@@ -12,6 +12,7 @@
 ### period: all time
  - already made
  - do all clients, regardless of status
+ - done
 
 total citizen in douglas county: 154,293
 14.0% received counseling or therapy from a mental health professional in 2024

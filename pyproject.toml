@@ -7,7 +7,9 @@ requires-python = ">=3.13"
 dependencies = [
     "ibis-framework[duckdb,polars]>=12.0.0",
     "msgspec>=0.22.0",
+    "opencage>=3.5.0",
     "polars>=1.44.1",
+    "python-dotenv>=1.2.4",
     "xlsxwriter>=3.3.1",
 ]
 

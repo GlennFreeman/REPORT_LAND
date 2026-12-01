@@ -51,6 +51,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
         ]
     )
 
+    GREEN = "\033[32m"
+    RESET = "\033[0m"
+
     @final
     def __post_init__(self):
         self.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -94,11 +97,11 @@ def output_results(county_count: Counter) -> None:
     ws.write(1, 2, "Percentage of Patients")
 
     for row, (county, count) in enumerate(county_count.items(), 2):
-        print(f"{row} | {county}: {count} {(count / total):.02%}")
         ws.write(row, 0, county)
         ws.write(row, 1, count)
         ws.write(row, 2, count / total, percentage_format)
 
+    ws.autofit()
     wb.close()
 
 
@@ -121,6 +124,7 @@ def count_patient_counties(patients: Iterator):
         time.sleep(0.37)
         try:
             open_cage_query: str = build_query(patient)
+            print(open_cage_query, end=": ")
             result: dict = next(
                 CONST.OPEN_CAGE_GEOCODE_CYCLE
             ).geocode(
@@ -138,7 +142,7 @@ def count_patient_counties(patients: Iterator):
 
             county_counter[county] += 1
 
-            print(f"{county}: {open_cage_query}")
+            print(f"{CONST.GREEN}{county}{CONST.RESET}")
 
             if "https://opencagedata.com/pricing" in result:
                 break
@@ -181,7 +185,6 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 def main() -> None:
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
     county_count: Counter = count_patient_counties(patients)
-    print(county_count.total(), county_count.items())
     output_results(county_count)
 
 

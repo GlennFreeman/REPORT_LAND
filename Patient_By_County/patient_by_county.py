@@ -56,6 +56,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
     )
 
     GREEN: Final[str] = "\033[32m"
+    YELLOW = "\033[33m"
     RED: Final[str] = "\033[31m"
     RESET: Final[str] = "\033[0m"
 
@@ -172,7 +173,11 @@ def count_patient_counties(patients: Iterator):
                     break
 
             else:
-                COUNTY_COUNTER[LOCATION_CACHE[open_cage_query]] += 1
+                county: str = LOCATION_CACHE[open_cage_query]
+                COUNTY_COUNTER[county] += 1
+                print(
+                    f"{open_cage_query}: {CONST.GREEN}{county} {CONST.YELLOW}Cache Hit!{CONST.RESET}"
+                )
 
         except RateLimitExceededError as e:
             print(f"""{CONST.RED}\

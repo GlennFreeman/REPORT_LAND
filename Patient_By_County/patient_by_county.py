@@ -3,7 +3,7 @@ import datetime
 import itertools
 import os
 import pathlib
-import sys
+import pickle
 import time
 import zoneinfo
 from collections import Counter
@@ -27,6 +27,9 @@ load_dotenv()
 ibis.options.interactive = True
 con: BaseBackend = ibis.duckdb.connect()
 
+LOCATION_CACHE: dict[str, str] = {}
+COUNTY_COUNTER: Counter[str] = collections.Counter()
+
 
 @final
 class _Constants(Struct, frozen=True, kw_only=True):
@@ -42,6 +45,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
     LOG_FILE: Final[Path] = DIRECTORY / "_0_LOGS" / f"🗐{START_TIME}.log"
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
+    PICKLE_FILE: Final[Path] = INPUT_DIR / "data.pkl"
 
     OPEN_CAGE_GEOCODE_CYCLE: Final[Iterator[OpenCageGeocode]] = itertools.cycle(
         [
@@ -60,6 +64,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
         self.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         self.INPUT_DIR.mkdir(parents=True, exist_ok=True)
         self.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        self.PICKLE_FILE.touch()
 
     @final
     def __repr__(self) -> str:
@@ -71,6 +76,16 @@ class _Constants(Struct, frozen=True, kw_only=True):
 
 
 CONST: Final[_Constants] = _Constants()
+
+
+def load_pickle() -> tuple[dict[str, str], Counter[str]]:
+    with CONST.PICKLE_FILE.open("rb") as file:
+        return pickle.load(file)
+
+
+def save_pickle() -> None:
+    with CONST.PICKLE_FILE.open("wb") as file:
+        pickle.dump((LOCATION_CACHE, COUNTY_COUNTER), file)
 
 
 def output_results(county_count: Counter) -> None:
@@ -119,40 +134,46 @@ def build_query(patient: Iterator) -> str:
 
 
 def count_patient_counties(patients: Iterator):
-    county_counter: Counter = collections.Counter()
     for patient in patients:
         # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
         time.sleep(0.37)
         try:
             open_cage_query: str = build_query(patient)
-            print(open_cage_query, end=": ")
-            result: dict = next(
-                CONST.OPEN_CAGE_GEOCODE_CYCLE
-            ).geocode(
-                open_cage_query,
-                bounds="-125.46387,24.92629,-66.44531,49.15297",  # rough box containing usa (no alaska or hawaii)
-                countrycode="us",
-                language="en",
-                no_annotations=1,
-                proximity="33.719065,-84.771100",  # geolocation of dops)
-            )
 
-            try:
-                county: str = (
-                    result[0]["components"]["county"]
-                    .title()
-                    .replace("County", "")
-                    .strip()
+            if open_cage_query not in LOCATION_CACHE:
+                print(open_cage_query, end=": ")
+                result: dict = next(
+                    CONST.OPEN_CAGE_GEOCODE_CYCLE
+                ).geocode(
+                    open_cage_query,
+                    bounds="-125.46387,24.92629,-66.44531,49.15297",  # rough box containing usa (no alaska or hawaii)
+                    countrycode="us",
+                    language="en",
+                    no_annotations=1,
+                    proximity="33.719065,-84.771100",  # geolocation of dops)
                 )
-            except IndexError:
-                county: str = "Unknown"
 
-            county_counter[county] += 1
+                try:
+                    county: str = (
+                        result[0]["components"]["county"]
+                        .title()
+                        .replace("County", "")
+                        .strip()
+                    )
+                except IndexError:
+                    county: str = "Unknown"
 
-            print(f"{CONST.GREEN}{county}{CONST.RESET}")
+                COUNTY_COUNTER[county] += 1
+                LOCATION_CACHE[open_cage_query] = county
 
-            if "https://opencagedata.com/pricing" in result:
-                break
+                print(f"{CONST.GREEN}{county}{CONST.RESET}")
+
+                if "https://opencagedata.com/pricing" in result:
+                    break
+
+            else:
+                COUNTY_COUNTER[LOCATION_CACHE[open_cage_query]] += 1
+
         except RateLimitExceededError as e:
             print(f"""{CONST.RED}\
                 === === === === ===
@@ -160,8 +181,8 @@ def count_patient_counties(patients: Iterator):
                 === === === === ===
                 {e}
                 {CONST.RESET}""")
-            sys.exit(429)
-    return county_counter
+            break
+    return COUNTY_COUNTER
 
 
 def get_patients_from_csv(file: Path) -> Iterator:
@@ -190,10 +211,14 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 
 def main() -> None:
+    LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
     county_count: Counter = count_patient_counties(patients)
     output_results(county_count)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        output_results(COUNTY_COUNTER)

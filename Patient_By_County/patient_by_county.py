@@ -220,6 +220,7 @@ def main() -> None:
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
     county_count: Counter = count_patient_counties(patients)
     output_results(county_count)
+    save_pickle()
 
 
 if __name__ == "__main__":
@@ -227,3 +228,4 @@ if __name__ == "__main__":
         main()
     finally:
         output_results(COUNTY_COUNTER)
+        save_pickle()

@@ -1,3 +1,4 @@
+import collections
 import datetime
 import itertools
 import os
@@ -12,11 +13,14 @@ from pathlib import Path
 from typing import Final, final
 
 import ibis
+import xlsxwriter
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
 from msgspec import Struct
 from opencage.geocoder import OpenCageGeocode, RateLimitExceededError
+from xlsxwriter import Workbook
+from xlsxwriter.worksheet import Worksheet
 
 load_dotenv()
 ibis.options.interactive = True
@@ -64,6 +68,17 @@ class _Constants(Struct, frozen=True, kw_only=True):
 CONST: Final[_Constants] = _Constants()
 
 
+def output_results(county_count: Counter) -> None:
+    total: int = county_count.total()
+    wb: Workbook = xlsxwriter.Workbook(
+        CONST.OUTPUT_DIR / (CONST.START_TIME + " Patients by County.xlsx")
+    )
+    ws: Worksheet = wb.add_worksheet("Summary")
+
+    for row, (county, count) in enumerate(county_count.items()):
+        print(f"{row} | {county}: {count} {(count / total):.02%}")
+
+
 def build_query(patient: Iterator) -> str:
     address: list[str] = list(patient)
     query: list[str] = [address[1].strip()]
@@ -77,10 +92,10 @@ def build_query(patient: Iterator) -> str:
 
 
 def count_patient_counties(patients: Iterator):
-    for patient in list(patients)[:2]:
-        time.sleep(
-            0.37
-        )  # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
+    county_counter: Counter = collections.Counter()
+    for patient in list(patients)[:5]:
+        # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
+        time.sleep(0.37)
         try:
             open_cage_query: str = build_query(patient)
             result: dict = next(
@@ -98,6 +113,8 @@ def count_patient_counties(patients: Iterator):
                 result[0]["components"]["county"].title().replace("County", "").strip()
             )
 
+            county_counter[county] += 1
+
             print(f"{county}: {open_cage_query}")
 
             if "https://opencagedata.com/pricing" in result:
@@ -110,6 +127,7 @@ def count_patient_counties(patients: Iterator):
                 {e}
                 """)
             sys.exit(429)
+    return county_counter
 
 
 def get_patients_from_csv(file: Path) -> Iterator:
@@ -139,7 +157,9 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 def main() -> None:
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
-    Counties_Count: Counter = count_patient_counties(patients)
+    county_count: Counter = count_patient_counties(patients)
+    print(county_count.total(), county_count.items())
+    output_results(county_count)
 
 
 if __name__ == "__main__":

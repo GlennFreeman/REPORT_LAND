@@ -137,9 +137,15 @@ def count_patient_counties(patients: Iterator):
                 proximity="33.719065,-84.771100",  # geolocation of dops)
             )
 
-            county: str = (
-                result[0]["components"]["county"].title().replace("County", "").strip()
-            )
+            try:
+                county: str = (
+                    result[0]["components"]["county"]
+                    .title()
+                    .replace("County", "")
+                    .strip()
+                )
+            except IndexError:
+                county: str = "Unknown"
 
             county_counter[county] += 1
 

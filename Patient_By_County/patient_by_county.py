@@ -20,6 +20,7 @@ from ibis.expr.api import Table
 from msgspec import Struct
 from opencage.geocoder import OpenCageGeocode, RateLimitExceededError
 from xlsxwriter import Workbook
+from xlsxwriter.format import Format
 from xlsxwriter.worksheet import Worksheet
 
 load_dotenv()
@@ -73,10 +74,32 @@ def output_results(county_count: Counter) -> None:
     wb: Workbook = xlsxwriter.Workbook(
         CONST.OUTPUT_DIR / (CONST.START_TIME + " Patients by County.xlsx")
     )
-    ws: Worksheet = wb.add_worksheet("Summary")
 
-    for row, (county, count) in enumerate(county_count.items()):
+    header_format: Format = wb.add_format(
+        {
+            "font_size": 32,
+            "bold": 1,
+            "border": 1,
+            "align": "center",
+            "valign": "vcenter",
+        }
+    )
+
+    percentage_format: Format = wb.add_format({"num_format": "0.00%"})
+
+    ws: Worksheet = wb.add_worksheet("Summary")
+    ws.merge_range(0, 0, 0, 2, "Patients By County", header_format)
+    ws.write(1, 0, "County")
+    ws.write(1, 1, "Number of Patients")
+    ws.write(1, 2, "Percentage of Patients")
+
+    for row, (county, count) in enumerate(county_count.items(), 2):
         print(f"{row} | {county}: {count} {(count / total):.02%}")
+        ws.write(row, 0, county)
+        ws.write(row, 1, count)
+        ws.write(row, 2, count / total, percentage_format)
+
+    wb.close()
 
 
 def build_query(patient: Iterator) -> str:

@@ -43,7 +43,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
 
-    OPEN_CAGE_GEOCODE_CYCLE: Iterator[OpenCageGeocode] = itertools.cycle(
+    OPEN_CAGE_GEOCODE_CYCLE: Final[Iterator[OpenCageGeocode]] = itertools.cycle(
         [
             OpenCageGeocode(os.environ["OPEN_CAGE_API_KEY_1"]),
             OpenCageGeocode(os.environ["OPEN_CAGE_API_KEY_2"]),
@@ -51,8 +51,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
         ]
     )
 
-    GREEN = "\033[32m"
-    RESET = "\033[0m"
+    GREEN: Final[str] = "\033[32m"
+    RED: Final[str] = "\033[31m"
+    RESET: Final[str] = "\033[0m"
 
     @final
     def __post_init__(self):

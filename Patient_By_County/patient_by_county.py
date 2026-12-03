@@ -221,6 +221,7 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 def main() -> None:
     PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
+    print(PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
     county_count: Counter = count_patient_counties(patients)
     output_results(county_count)

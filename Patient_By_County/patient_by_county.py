@@ -52,6 +52,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
         ]
     )
 
+    CYAN = "\033[36m"
     GREEN: Final[str] = "\033[32m"
     YELLOW = "\033[33m"
     RED: Final[str] = "\033[31m"
@@ -136,16 +137,22 @@ def build_query(patient: Iterator) -> str:
 def count_patient_counties(
     PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER, patients: Iterator
 ):
-    for patient in patients:
+    for i, patient in enumerate(patients):
         if "".join(patient) in PATIENT_CACHE:
-            print(f"{CONST.RED}{patient[0]}{CONST.RESET} already processed.")
+            print(
+                f"{CONST.CYAN}{i:04}|{CONST.RED}{patient[0]}{CONST.RESET} already processed."
+            )
             continue
-        # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
-        time.sleep(0.37)
         try:
             open_cage_query: str = build_query(patient)
             if open_cage_query not in LOCATION_CACHE:
-                print(open_cage_query, end=": ")
+                # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
+                time.sleep(0.37)
+                print(
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}: ",
+                    end="",
+                    flush=True,
+                )
                 result: dict = next(
                     CONST.OPEN_CAGE_GEOCODE_CYCLE
                 ).geocode(
@@ -181,7 +188,7 @@ def count_patient_counties(
                 COUNTY_COUNTER[county] += 1
                 PATIENT_CACHE.add("".join(patient))
                 print(
-                    f"{open_cage_query}: {CONST.GREEN}{county} {CONST.YELLOW}Cache Hit!{CONST.RESET}"
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}: {CONST.GREEN}{county} {CONST.YELLOW}Cache Hit!{CONST.RESET}"
                 )
 
         except RateLimitExceededError as e:

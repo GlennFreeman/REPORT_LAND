@@ -149,7 +149,7 @@ def count_patient_counties(
                 # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
                 time.sleep(0.37)
                 print(
-                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}: ",
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}:\t",
                     end="",
                     flush=True,
                 )
@@ -188,7 +188,7 @@ def count_patient_counties(
                 COUNTY_COUNTER[county] += 1
                 PATIENT_CACHE.add("".join(patient))
                 print(
-                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}: {CONST.GREEN}{county} {CONST.YELLOW}Cache Hit!{CONST.RESET}"
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}:\t{CONST.GREEN}{county}\t{CONST.YELLOW}Cache Hit!{CONST.RESET}"
                 )
 
         except RateLimitExceededError as e:

@@ -53,9 +53,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
     )
 
     # Terminal ANSI codes
-    CYAN = "\033[36m"
+    CYAN: Final[str] = "\033[36m"
     GREEN: Final[str] = "\033[32m"
-    YELLOW = "\033[33m"
+    YELLOW: Final[str] = "\033[33m"
     RED: Final[str] = "\033[31m"
     RESET: Final[str] = "\033[0m"
 

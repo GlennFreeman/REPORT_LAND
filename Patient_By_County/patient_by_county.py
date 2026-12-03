@@ -137,7 +137,7 @@ def build_query(patient: Iterator) -> str:
 def count_patient_counties(
     PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER, patients: Iterator
 ):
-    for i, patient in enumerate(patients):
+    for i, patient in enumerate(patients, 1):
         if "".join(patient) in PATIENT_CACHE:
             print(
                 f"{CONST.CYAN}{i:04}|{CONST.RED}{patient[0]}{CONST.RESET} already processed."

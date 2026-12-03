@@ -27,6 +27,7 @@ load_dotenv()
 ibis.options.interactive = True
 con: BaseBackend = ibis.duckdb.connect()
 
+PATIENT_CACHE: set[str] = set()
 LOCATION_CACHE: dict[str, str] = {}
 COUNTY_COUNTER: Counter[str] = collections.Counter()
 
@@ -79,14 +80,14 @@ class _Constants(Struct, frozen=True, kw_only=True):
 CONST: Final[_Constants] = _Constants()
 
 
-def load_pickle() -> tuple[dict[str, str], Counter[str]]:
+def load_pickle() -> tuple[set[str], dict[str, str], Counter[str]]:
     with CONST.PICKLE_FILE.open("rb") as file:
         return pickle.load(file)
 
 
 def save_pickle() -> None:
     with CONST.PICKLE_FILE.open("wb") as file:
-        pickle.dump((LOCATION_CACHE, COUNTY_COUNTER), file)
+        pickle.dump((PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER), file)
 
 
 def output_results(county_count: Counter) -> None:
@@ -136,9 +137,12 @@ def build_query(patient: Iterator) -> str:
 
 def count_patient_counties(patients: Iterator):
     for patient in patients:
+        if "".join(patient) in PATIENT_CACHE:
+            continue
         # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
         time.sleep(0.37)
         try:
+            PATIENT_CACHE.add("".join(patient))
             open_cage_query: str = build_query(patient)
 
             if open_cage_query not in LOCATION_CACHE:
@@ -216,7 +220,7 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 
 def main() -> None:
-    LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
+    PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
     patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
     county_count: Counter = count_patient_counties(patients)
     output_results(county_count)

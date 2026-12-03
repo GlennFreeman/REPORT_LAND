@@ -27,10 +27,6 @@ load_dotenv()
 ibis.options.interactive = True
 con: BaseBackend = ibis.duckdb.connect()
 
-PATIENT_CACHE: set[str] = set()
-LOCATION_CACHE: dict[str, str] = {}
-COUNTY_COUNTER: Counter[str] = collections.Counter()
-
 
 @final
 class _Constants(Struct, frozen=True, kw_only=True):
@@ -84,10 +80,10 @@ def load_pickle() -> tuple[set[str], dict[str, str], Counter[str]]:
         with CONST.PICKLE_FILE.open("rb") as file:
             return pickle.load(file)
     else:
-        return (PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
+        return (set(), {}, collections.Counter())
 
 
-def save_pickle() -> None:
+def save_pickle(PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER) -> None:
     with CONST.PICKLE_FILE.open("wb") as file:
         pickle.dump((PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER), file)
 
@@ -137,16 +133,17 @@ def build_query(patient: Iterator) -> str:
     return ", ".join(query)
 
 
-def count_patient_counties(patients: Iterator):
+def count_patient_counties(
+    PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER, patients: Iterator
+):
     for patient in patients:
         if "".join(patient) in PATIENT_CACHE:
+            print(f"{CONST.RED}{patient[0]}{CONST.RESET} already processed.")
             continue
         # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
         time.sleep(0.37)
         try:
-            PATIENT_CACHE.add("".join(patient))
             open_cage_query: str = build_query(patient)
-
             if open_cage_query not in LOCATION_CACHE:
                 print(open_cage_query, end=": ")
                 result: dict = next(
@@ -172,6 +169,7 @@ def count_patient_counties(patients: Iterator):
 
                 COUNTY_COUNTER[county] += 1
                 LOCATION_CACHE[open_cage_query] = county
+                PATIENT_CACHE.add("".join(patient))
 
                 print(f"{CONST.GREEN}{county}{CONST.RESET}")
 
@@ -181,6 +179,7 @@ def count_patient_counties(patients: Iterator):
             else:
                 county: str = LOCATION_CACHE[open_cage_query]
                 COUNTY_COUNTER[county] += 1
+                PATIENT_CACHE.add("".join(patient))
                 print(
                     f"{open_cage_query}: {CONST.GREEN}{county} {CONST.YELLOW}Cache Hit!{CONST.RESET}"
                 )
@@ -222,17 +221,20 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 
 def main() -> None:
-    PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
-    print(PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
-    patients: Iterator = get_patients_from_csv(most_recent_file(CONST.INPUT_DIR))
-    county_count: Counter = count_patient_counties(patients)
-    output_results(county_count)
-    save_pickle()
+    county_count: Counter = collections.Counter()
+    try:
+        PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER = load_pickle()
+        print(PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
+        patients: Iterator = get_patients_from_csv(
+            most_recent_file(CONST.INPUT_DIR, "patient by county pre fetch")
+        )
+        county_count: Counter = count_patient_counties(
+            PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER, patients
+        )
+    finally:
+        save_pickle(PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
+        output_results(county_count)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        output_results(COUNTY_COUNTER)
-        save_pickle()
+    main()

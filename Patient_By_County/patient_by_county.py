@@ -66,7 +66,6 @@ class _Constants(Struct, frozen=True, kw_only=True):
         self.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         self.INPUT_DIR.mkdir(parents=True, exist_ok=True)
         self.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        self.PICKLE_FILE.touch()
 
     @final
     def __repr__(self) -> str:
@@ -81,8 +80,11 @@ CONST: Final[_Constants] = _Constants()
 
 
 def load_pickle() -> tuple[set[str], dict[str, str], Counter[str]]:
-    with CONST.PICKLE_FILE.open("rb") as file:
-        return pickle.load(file)
+    if CONST.PICKLE_FILE.exists():
+        with CONST.PICKLE_FILE.open("rb") as file:
+            return pickle.load(file)
+    else:
+        return (PATIENT_CACHE, LOCATION_CACHE, COUNTY_COUNTER)
 
 
 def save_pickle() -> None:

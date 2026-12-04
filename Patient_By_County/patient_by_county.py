@@ -132,7 +132,7 @@ def build_query(patient: Iterator) -> str:
         query.append(address[3].strip())
     if address[4].strip() not in (0, "NULL", "0", "", None):
         query.append(address[4].strip())
-    return ", ".join(query)
+    return ", ".join(query).title()
 
 
 def count_patient_counties(

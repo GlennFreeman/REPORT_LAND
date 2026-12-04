@@ -141,7 +141,7 @@ def count_patient_counties(
     for i, patient in enumerate(patients, 1):
         if "".join(patient) in PATIENT_CACHE:
             print(
-                f"{CONST.CYAN}{i:04}|{CONST.RED}{patient[0]}{CONST.RESET} already processed."
+                f"{CONST.CYAN}{i:04}| {CONST.RED}{patient[0]: <4}{CONST.RESET} already processed."
             )
             continue
         try:
@@ -150,7 +150,7 @@ def count_patient_counties(
                 # rate limit is 1s, split amongst 3 keys = 0.33s, .04 added as a buffer
                 time.sleep(0.37)
                 print(
-                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}:\t",
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query: <59}\t",
                     end="",
                     flush=True,
                 )
@@ -179,7 +179,7 @@ def count_patient_counties(
                 LOCATION_CACHE[open_cage_query] = county
                 PATIENT_CACHE.add("".join(patient))
 
-                print(f"{CONST.GREEN}{county}{CONST.RESET}")
+                print(f"{CONST.GREEN}{county: <12}{CONST.RESET}")
 
                 if "https://opencagedata.com/pricing" in result:
                     break
@@ -189,7 +189,7 @@ def count_patient_counties(
                 COUNTY_COUNTER[county] += 1
                 PATIENT_CACHE.add("".join(patient))
                 print(
-                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query}:\t{CONST.GREEN}{county}\t{CONST.YELLOW}Cache Hit!{CONST.RESET}"
+                    f"{CONST.CYAN}{i:04}|{CONST.RESET} {open_cage_query: <59}\t{CONST.GREEN}{county: <12}\t{CONST.YELLOW}Cache Hit!{CONST.RESET}"
                 )
 
         except RateLimitExceededError as e:

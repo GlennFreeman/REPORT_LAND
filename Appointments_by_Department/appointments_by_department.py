@@ -128,38 +128,70 @@ def split_table_into_categories(table) -> list[DataFrame]:
 
 
 def generate_report(categories: list[DataFrame]) -> None:
-    wb: Workbook = Workbook(CONST.OUTPUT_DIR / (CONST.START_TIME + CONST.FILE_NAME))
+    wb: Workbook = Workbook(
+        CONST.OUTPUT_DIR
+        / f"{CONST.START_TIME} {CONST.FILE_NAME.removesuffix('.py')}.xlsx"
+    )
     try:
         header_format: Format = wb.add_format()
         header_format.set_bold()
         header_format.set_align("center")
         header_format.set_align("vcenter")
-        header_format.set_font_size(32)
+        header_format.set_font_size(18)
+
+        date_format: Format = wb.add_format()
+        date_format.set_num_format("yyyy/mm/dd")
 
         summary_sheet: Worksheet = wb.add_worksheet("Summary")
         summary_sheet.merge_range(
             0, 0, 0, 1, "Appointments per Department", header_format
         )
 
-        data = []
+        data: list[list[str | int]] = []
         for df in categories:
-            print(df.item(0)[0])
+            data_row: list[str | int] = []
+            department: str = df.item(0, "department")
+            department: str = department if department else "Uncategorized"
+            data_row.append(department)
+            data_row.append(df.height)
+            data.append(data_row)
+
+            df_sheet: Worksheet = wb.add_worksheet(department)
+            df_sheet.add_table(
+                0,
+                0,
+                df.height,
+                df.width - 2,
+                options={
+                    "data": list(df.drop("department").iter_rows()),
+                    "columns": [
+                        {"header": "Visit Number"},
+                        {"header": "Appointment Type"},
+                        {"header": "Appointment Date", "format": date_format},
+                    ],
+                },
+            )
+            df_sheet.autofit()
 
         summary_sheet.add_table(
             1,
             0,
-            len(categories) + 1,
+            len(categories) + 2,
             1,
             options={
                 "columns": [
-                    {"header": "Department"},
-                    {"header": "Total Appointments Booked"},
+                    {
+                        "header": "Department",
+                        "total_string": "Total Booked Appointments",
+                    },
+                    {"header": "Appointments Booked", "total_function": "sum"},
                 ],
                 "data": data,
                 "total_row": True,
             },
         )
 
+        summary_sheet.autofit()
     finally:
         wb.close()
 
@@ -168,14 +200,12 @@ def main() -> None:
     con: BaseBackend = initialize_ibis()
     file: Path = most_recent_file(CONST.INPUT_DIR)
     table: Table = load_files_into_table(con, file)
-    print(table)
     try:
         build_appointments_list(table)
     except OSError as e:
         print(e)
     categories: list[DataFrame] = split_table_into_categories(table)
     generate_report(categories)
-    print(categories)
 
 
 if __name__ == "__main__":

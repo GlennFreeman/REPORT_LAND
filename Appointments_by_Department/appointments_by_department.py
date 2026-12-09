@@ -9,8 +9,11 @@ import ibis
 from ibis import _
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
-from ibis.expr.types.groupby import GroupedTable
 from msgspec import Struct
+from polars import DataFrame
+from xlsxwriter import Workbook
+from xlsxwriter.format import Format
+from xlsxwriter.worksheet import Worksheet
 
 
 @final
@@ -114,14 +117,51 @@ def build_appointments_list(table: Table) -> None:
     (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
 
 
-def split_table_into_categories(table) -> GroupedTable:
+def split_table_into_categories(table) -> list[DataFrame]:
     t: Table = table.mutate(
         department=ibis.ifelse(_.appointment.isin(CONST.CLINICAL), "Clinical", "")
     )
 
-    t_group: GroupedTable = t.group_by("appointment")
+    df: DataFrame = t.to_polars()
 
-    return t_group
+    return df.partition_by("department")
+
+
+def generate_report(categories: list[DataFrame]) -> None:
+    wb: Workbook = Workbook(CONST.OUTPUT_DIR / (CONST.START_TIME + CONST.FILE_NAME))
+    try:
+        header_format: Format = wb.add_format()
+        header_format.set_bold()
+        header_format.set_align("center")
+        header_format.set_align("vcenter")
+        header_format.set_font_size(32)
+
+        summary_sheet: Worksheet = wb.add_worksheet("Summary")
+        summary_sheet.merge_range(
+            0, 0, 0, 1, "Appointments per Department", header_format
+        )
+
+        data = []
+        for df in categories:
+            print(df.item(0)[0])
+
+        summary_sheet.add_table(
+            1,
+            0,
+            len(categories) + 1,
+            1,
+            options={
+                "columns": [
+                    {"header": "Department"},
+                    {"header": "Total Appointments Booked"},
+                ],
+                "data": data,
+                "total_row": True,
+            },
+        )
+
+    finally:
+        wb.close()
 
 
 def main() -> None:
@@ -133,7 +173,8 @@ def main() -> None:
         build_appointments_list(table)
     except OSError as e:
         print(e)
-    categories: GroupedTable = split_table_into_categories(table)
+    categories: list[DataFrame] = split_table_into_categories(table)
+    generate_report(categories)
     print(categories)
 
 

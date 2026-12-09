@@ -129,8 +129,7 @@ def split_table_into_categories(table) -> list[DataFrame]:
 
 def generate_report(categories: list[DataFrame]) -> None:
     wb: Workbook = Workbook(
-        CONST.OUTPUT_DIR
-        / f"{CONST.START_TIME} {CONST.FILE_NAME.removesuffix('.py')}.xlsx"
+        CONST.OUTPUT_DIR / f"{CONST.START_TIME} Appointments per Department.xlsx"
     )
     try:
         header_format: Format = wb.add_format()

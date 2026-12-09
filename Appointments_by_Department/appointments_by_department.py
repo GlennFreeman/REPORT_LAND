@@ -1,6 +1,7 @@
 import datetime
 import pathlib
 import zoneinfo
+from collections.abc import Iterable
 from datetime import tzinfo
 from pathlib import Path
 from typing import Final, final
@@ -25,6 +26,28 @@ class _Constants(Struct, frozen=True, kw_only=True):
     LOG_FILE: Final[Path] = DIRECTORY / "_0_LOGS" / f"🗐{START_TIME}.log"
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
+
+    CLINICAL: Final[Iterable[str]] = (
+        "NURSING SERVICES",
+        "SE JOB DEVELOPMENT",
+        "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
+        "INDEPENDENT RESIDENTIAL SERVICE",
+        "TELEHEALTH C&A EVALUATION & MANAGEMENT",
+        "CASE MANAGEMENT COLLATERAL",
+        "EVALUATION & MANAGEMENT",
+        "PSR INDIVIDUAL",
+        "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
+        "APRN E&M",
+        "MEDICATION ADMINISTRATION",
+        "MH GROUP TRAINING",
+        "CASE MANAGEMENT",
+        "INDIVIDUAL PSYCHOTHERAPY",
+        "NURSING ASSESSMENT & HEALTH SERVICE",
+        "IDD COMMUNITY ACCESS GROUP",
+        "SE JOB PLACEMENT",
+        "TELEHEALTH EVALUATION & MANAGEMENT",
+        "ADDICTIVE DISEASE",
+    )
 
     @final
     def __post_init__(self):
@@ -70,18 +93,24 @@ def initialize_ibis() -> BaseBackend:
 
 
 def load_files_into_table(con: BaseBackend, file: Path) -> Table:
-    t: Table = con.read_csv(file, encoding="utf-16").drop(
-        "Last 6 Months", "Appointment Start Date", "Visit Number"
-    )
+    t: Table = con.read_csv(file, encoding="utf-16").drop("Last 6 Months")
     return t
+
+
+def build_appointments_list(table: Table) -> None:
+    table: Table = table.drop("Appointment Start Date", "Visit Number")
+    data: str = "\n".join([*x for x in table.distinct().to_polars().iter_rows()])
+    (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
 
 
 def main() -> None:
     con: BaseBackend = initialize_ibis()
     file: Path = most_recent_file(CONST.INPUT_DIR)
     table: Table = load_files_into_table(con, file)
-    data = "\n".join([*x for x in table.distinct().to_polars().iter_rows()])
-    (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
+    try:
+        build_appointments_list(table)
+    except OSError as e:
+        print(e)
 
 
 if __name__ == "__main__":

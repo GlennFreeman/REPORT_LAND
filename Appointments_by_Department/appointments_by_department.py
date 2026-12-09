@@ -1,14 +1,15 @@
 import datetime
 import pathlib
 import zoneinfo
-from collections.abc import Iterable
 from datetime import tzinfo
 from pathlib import Path
 from typing import Final, final
 
 import ibis
+from ibis import _
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
+from ibis.expr.types.groupby import GroupedTable
 from msgspec import Struct
 
 
@@ -27,26 +28,28 @@ class _Constants(Struct, frozen=True, kw_only=True):
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
 
-    CLINICAL: Final[Iterable[str]] = (
-        "NURSING SERVICES",
-        "SE JOB DEVELOPMENT",
-        "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
-        "INDEPENDENT RESIDENTIAL SERVICE",
-        "TELEHEALTH C&A EVALUATION & MANAGEMENT",
-        "CASE MANAGEMENT COLLATERAL",
-        "EVALUATION & MANAGEMENT",
-        "PSR INDIVIDUAL",
-        "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
-        "APRN E&M",
-        "MEDICATION ADMINISTRATION",
-        "MH GROUP TRAINING",
-        "CASE MANAGEMENT",
-        "INDIVIDUAL PSYCHOTHERAPY",
-        "NURSING ASSESSMENT & HEALTH SERVICE",
-        "IDD COMMUNITY ACCESS GROUP",
-        "SE JOB PLACEMENT",
-        "TELEHEALTH EVALUATION & MANAGEMENT",
-        "ADDICTIVE DISEASE",
+    CLINICAL: Final[frozenset[str]] = frozenset(
+        (
+            "NURSING SERVICES",
+            "SE JOB DEVELOPMENT",
+            "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
+            "INDEPENDENT RESIDENTIAL SERVICE",
+            "TELEHEALTH C&A EVALUATION & MANAGEMENT",
+            "CASE MANAGEMENT COLLATERAL",
+            "EVALUATION & MANAGEMENT",
+            "PSR INDIVIDUAL",
+            "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
+            "APRN E&M",
+            "MEDICATION ADMINISTRATION",
+            "MH GROUP TRAINING",
+            "CASE MANAGEMENT",
+            "INDIVIDUAL PSYCHOTHERAPY",
+            "NURSING ASSESSMENT & HEALTH SERVICE",
+            "IDD COMMUNITY ACCESS GROUP",
+            "SE JOB PLACEMENT",
+            "TELEHEALTH EVALUATION & MANAGEMENT",
+            "ADDICTIVE DISEASE",
+        )
     )
 
     @final
@@ -93,24 +96,45 @@ def initialize_ibis() -> BaseBackend:
 
 
 def load_files_into_table(con: BaseBackend, file: Path) -> Table:
-    t: Table = con.read_csv(file, encoding="utf-16").drop("Last 6 Months")
+    t: Table = (
+        con.read_csv(file, encoding="utf-16")
+        .drop("Last 6 Months")
+        .rename(
+            visit_number="Visit Number",
+            appointment="Appointment Type",
+            appointment_date="Appointment Start Date",
+        )
+    )
     return t
 
 
 def build_appointments_list(table: Table) -> None:
-    table: Table = table.drop("Appointment Start Date", "Visit Number")
+    table: Table = table.drop("appointment_date", "visit_number")
     data: str = "\n".join([*x for x in table.distinct().to_polars().iter_rows()])
     (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
+
+
+def split_table_into_categories(table) -> GroupedTable:
+    t: Table = table.mutate(
+        department=ibis.ifelse(_.appointment.isin(CONST.CLINICAL), "Clinical", "")
+    )
+
+    t_group: GroupedTable = t.group_by("appointment")
+
+    return t_group
 
 
 def main() -> None:
     con: BaseBackend = initialize_ibis()
     file: Path = most_recent_file(CONST.INPUT_DIR)
     table: Table = load_files_into_table(con, file)
+    print(table)
     try:
         build_appointments_list(table)
     except OSError as e:
         print(e)
+    categories: GroupedTable = split_table_into_categories(table)
+    print(categories)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,9 @@ from datetime import tzinfo
 from pathlib import Path
 from typing import Final, final
 
+import ibis
+from ibis.backends import BaseBackend
+from ibis.expr.api import Table
 from msgspec import Struct
 
 
@@ -39,3 +42,47 @@ class _Constants(Struct, frozen=True, kw_only=True):
 
 
 CONST: Final[_Constants] = _Constants()
+
+
+def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
+    match stem:
+        case str():
+            return max(
+                dir.glob(f"*{stem}*"),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+        case Path():
+            return max(
+                dir.glob(f"*{stem.stem}*"),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+        case _:
+            return max(
+                (f for f in dir.iterdir() if f.is_file()),
+                key=lambda x: x.stat().st_mtime_ns,
+            )
+
+
+def initialize_ibis() -> BaseBackend:
+    ibis.options.interactive = True
+    ibis.options.verbose = False
+    return ibis.duckdb.connect()
+
+
+def load_files_into_table(con: BaseBackend, file: Path) -> Table:
+    t: Table = con.read_csv(file, encoding="utf-16").drop(
+        "Last 6 Months", "Appointment Start Date", "Visit Number"
+    )
+    return t
+
+
+def main() -> None:
+    con: BaseBackend = initialize_ibis()
+    file: Path = most_recent_file(CONST.INPUT_DIR)
+    table: Table = load_files_into_table(con, file)
+    data = "\n".join([*x for x in table.distinct().to_polars().iter_rows()])
+    (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
+
+
+if __name__ == "__main__":
+    main()

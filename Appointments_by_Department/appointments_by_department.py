@@ -205,7 +205,7 @@ def generate_report(categories: list[DataFrame]) -> None:
             0,
             1,
             1,
-            f"Date range: {start_date:%d/%m/%Y} through {end_date:%d/%m/%Y}",
+            f"Date range: {start_date} through {end_date}",
             subheader_format,
         )
 
@@ -241,7 +241,7 @@ def generate_report(categories: list[DataFrame]) -> None:
         summary_sheet.add_table(
             2,
             0,
-            len(categories) + 3,
+            len(categories) + 3 - 1,
             1,
             options={
                 "columns": [

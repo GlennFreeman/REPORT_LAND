@@ -133,10 +133,11 @@ def build_appointments_list(table: Table) -> None:
 
 
 def split_table_into_departments(table) -> list[DataFrame]:
+    table: Table = table.mutate(department=ibis.null().cast("string"))
     for department, department_appointments in CONST.DEPARTMENTS.items():
         t: Table = table.mutate(
             department=ibis.cases(
-                (_.department.notin("", None), _.department),
+                (_.department.notin(("", None)), _.department),
                 (_.appointment.isin(department_appointments), department),
                 else_="",
             )

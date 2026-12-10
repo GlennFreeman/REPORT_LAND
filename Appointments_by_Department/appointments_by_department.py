@@ -49,7 +49,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
                 "NURSING ASSESSMENT & HEALTH SERVICE",
                 "MEDICATION ADMINISTRATION",
             ),
-            "ADDIVTIVE DISEASES": (
+            "ADDICTIVE DISEASES": (
                 "ADDICTIVE DISEASE",
                 "MH GROUP TRAINING",
             ),
@@ -109,6 +109,7 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
 
 def initialize_ibis() -> BaseBackend:
     ibis.options.interactive = True
+    ibis.options.repr.interactive.max_rows = 50
     ibis.options.verbose = False
     return ibis.duckdb.connect()
 
@@ -135,15 +136,14 @@ def build_appointments_list(table: Table) -> None:
 def split_table_into_departments(table) -> list[DataFrame]:
     table: Table = table.mutate(department=ibis.null().cast("string"))
     for department, department_appointments in CONST.DEPARTMENTS.items():
-        t: Table = table.mutate(
+        table: Table = table.mutate(
             department=ibis.cases(
-                (_.department.notin(("", None)), _.department),
                 (_.appointment.isin(department_appointments), department),
-                else_="",
+                else_=_.department,
             )
         )
 
-    df: DataFrame = t.to_polars()
+    df: DataFrame = table.to_polars()
 
     return df.partition_by("department")
 

@@ -209,6 +209,7 @@ def generate_report(categories: list[DataFrame]) -> None:
             subheader_format,
         )
 
+        total: int = 0
         data: list[list[str | int]] = []
         for df in categories:
             data_row: list[str | int] = []
@@ -217,6 +218,7 @@ def generate_report(categories: list[DataFrame]) -> None:
             data_row.append(department)
             data_row.append(df.height)
             data.append(data_row)
+            total += df.height
 
             # df_sheet: Worksheet = wb.add_worksheet(department)
             # df_sheet.add_table(
@@ -234,8 +236,6 @@ def generate_report(categories: list[DataFrame]) -> None:
             #     },
             # )
             # df_sheet.autofit()
-
-        total: int = sum([x[-1] for x in data if isinstance(x[-1], int)])
 
         summary_sheet.add_table(
             1,

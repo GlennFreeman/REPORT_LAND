@@ -1,6 +1,7 @@
 import datetime
 import pathlib
 import zoneinfo
+from collections.abc import Iterable
 from datetime import tzinfo
 from pathlib import Path
 from typing import Final, final
@@ -31,28 +32,42 @@ class _Constants(Struct, frozen=True, kw_only=True):
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
 
-    CLINICAL: Final[frozenset[str]] = frozenset(
-        (
-            "NURSING SERVICES",
-            "SE JOB DEVELOPMENT",
-            "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
-            "INDEPENDENT RESIDENTIAL SERVICE",
-            "TELEHEALTH C&A EVALUATION & MANAGEMENT",
-            "CASE MANAGEMENT COLLATERAL",
-            "EVALUATION & MANAGEMENT",
-            "PSR INDIVIDUAL",
-            "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
-            "APRN E&M",
-            "MEDICATION ADMINISTRATION",
-            "MH GROUP TRAINING",
-            "CASE MANAGEMENT",
-            "INDIVIDUAL PSYCHOTHERAPY",
-            "NURSING ASSESSMENT & HEALTH SERVICE",
-            "IDD COMMUNITY ACCESS GROUP",
-            "SE JOB PLACEMENT",
-            "TELEHEALTH EVALUATION & MANAGEMENT",
-            "ADDICTIVE DISEASE",
-        )
+    DEPARTMENTS: frozendict[str, Iterable[str]] = frozendict(
+        {
+            "PSYCHIATRY": (
+                "TELEHEALTH C&A EVALUATION & MANAGEMENT",
+                "EVALUATION & MANAGEMENT",
+                "TELEHEALTH EVALUATION & MANAGEMENT",
+                "APRN E&M",
+            ),
+            "CLINICAL": (
+                "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
+                "INDIVIDUAL PSYCHOTHERAPY",
+            ),
+            "NURSING": (
+                "NURSING SERVICES",
+                "NURSING ASSESSMENT & HEALTH SERVICE",
+                "MEDICATION ADMINISTRATION",
+            ),
+            "ADDIVTIVE DISEASES": (
+                "ADDICTIVE DISEASE",
+                "MH GROUP TRAINING",
+            ),
+            "CASE MANGEMENT": (
+                "CASE MANAGEMENT",
+                "PSR INDIVIDUAL",
+                "CASE MANAGEMENT COLLATERAL",
+            ),
+            "RESIDENTIAL": ("INDEPENDENT RESIDENTIAL SERVICE",),
+            "SUPPORTIVE EMPLOYMENT": (
+                "SE JOB PLACEMENT",
+                "SE JOB DEVELOPMENT",
+            ),
+            "IDD": (
+                "IDD COMMUNITY ACCESS GROUP",
+                "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
+            ),
+        }
     )
 
     @final
@@ -117,10 +132,15 @@ def build_appointments_list(table: Table) -> None:
     (CONST.OUTPUT_DIR / "appointments.txt").write_text(data)
 
 
-def split_table_into_categories(table) -> list[DataFrame]:
-    t: Table = table.mutate(
-        department=ibis.ifelse(_.appointment.isin(CONST.CLINICAL), "Clinical", "")
-    )
+def split_table_into_departments(table) -> list[DataFrame]:
+    for department, department_appointments in CONST.DEPARTMENTS.items():
+        t: Table = table.mutate(
+            department=ibis.cases(
+                (_.department.notin("", None), _.department),
+                (_.appointment.isin(department_appointments), department),
+                else_="",
+            )
+        )
 
     df: DataFrame = t.to_polars()
 
@@ -203,7 +223,7 @@ def main() -> None:
         build_appointments_list(table)
     except OSError as e:
         print(e)
-    categories: list[DataFrame] = split_table_into_categories(table)
+    categories: list[DataFrame] = split_table_into_departments(table)
     generate_report(categories)
 
 

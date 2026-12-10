@@ -214,7 +214,8 @@ def generate_report(categories: list[DataFrame]) -> None:
         for df in categories:
             data_row: list[str | int] = []
             department: str = df.item(0, "department")
-            department: str = department if department else "Uncategorized"
+            if not department:
+                continue
             data_row.append(department)
             data_row.append(df.height)
             data.append(data_row)
@@ -238,9 +239,9 @@ def generate_report(categories: list[DataFrame]) -> None:
             # df_sheet.autofit()
 
         summary_sheet.add_table(
-            1,
+            2,
             0,
-            len(categories) + 2,
+            len(categories) + 3,
             1,
             options={
                 "columns": [

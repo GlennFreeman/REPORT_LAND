@@ -143,7 +143,15 @@ def split_table_into_departments(table) -> list[DataFrame]:
             )
         )
 
-    df: DataFrame = table.to_polars()
+    order_map: dict[str, int] = {
+        dept: idx for idx, dept in enumerate(CONST.DEPARTMENTS)
+    }
+
+    sorted_table: Table = table.order_by(
+        _.department.substitute(order_map, else_=len(order_map))
+    )
+
+    df: DataFrame = sorted_table.to_polars()
 
     return df.partition_by("department")
 

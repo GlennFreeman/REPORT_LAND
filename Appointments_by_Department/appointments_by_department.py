@@ -1,8 +1,7 @@
-import datetime
 import pathlib
 import zoneinfo
 from collections.abc import Iterable
-from datetime import tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Final, final
 
@@ -21,11 +20,10 @@ from xlsxwriter.worksheet import Worksheet
 class _Constants(Struct, frozen=True, kw_only=True):
     FILE_NAME: Final[str] = pathlib.Path(__file__).name
     DIRECTORY: Final[Path] = pathlib.Path(__file__).parent
-    TIMEZONE: Final[tzinfo] = (
-        datetime.datetime.now().astimezone().tzinfo
-        or zoneinfo.ZoneInfo("America/New_York")
+    TIMEZONE: Final[tzinfo] = datetime.now().astimezone().tzinfo or zoneinfo.ZoneInfo(
+        "America/New_York"
     )
-    START_TIME: Final[str] = datetime.datetime.now(TIMEZONE).strftime(
+    START_TIME: Final[str] = datetime.now(TIMEZONE).strftime(
         "📆 %Y／%m／%d ⋯ ⏰ %H：%M：%S"
     )
     LOG_FILE: Final[Path] = DIRECTORY / "_0_LOGS" / f"🗐{START_TIME}.log"
@@ -40,18 +38,33 @@ class _Constants(Struct, frozen=True, kw_only=True):
                 "TELEHEALTH EVALUATION & MANAGEMENT",
                 "APRN E&M",
             ),
-            "CLINICAL": (
+            "THERAPY": (
                 "TELEHEALTH INDIVIDUAL PSYCHOTHERAPY",
                 "INDIVIDUAL PSYCHOTHERAPY",
+            ),
+            "ASSESSMENTS": (
+                "INITIAL ADULT BHA",
+                "ADULT BHA AFTER-CARE INTAKE",
+                "ADULT BHA RE-ASSESSMENT",
+                "C&A BHA",
+                "ADULT BHA, INITIAL SERVICE PLAN",
+                "INITIAL C&A BHA",
+                "TELEHEALTH ADULT BHA INTAKE",
+                "ADULT BHA",
+                "INITIAL SERVICE PLAN",
+                "TELEHEALTH SERVICE PLAN",
+                "SERVICE PLAN DEVELOPMENT",
+                "ADDICTIVE DISEASE, INITIAL SERVICE PLAN",
             ),
             "NURSING": (
                 "NURSING SERVICES",
                 "NURSING ASSESSMENT & HEALTH SERVICE",
                 "MEDICATION ADMINISTRATION",
             ),
+            "PSR GROUP": ("MH GROUP TRAINING",),
             "ADDICTIVE DISEASES": (
                 "ADDICTIVE DISEASE",
-                "MH GROUP TRAINING",
+                "ADDICTIVE DISEASE, INITIAL SERVICE PLAN",
             ),
             "CASE MANGEMENT": (
                 "CASE MANAGEMENT",
@@ -66,6 +79,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
             "IDD": (
                 "IDD COMMUNITY ACCESS GROUP",
                 "IDD COMMUNITY ACCESS INDIVIDUAL SERVICE",
+                "IDD HOST HOME",
             ),
         }
     )
@@ -156,9 +170,14 @@ def split_table_into_departments(table) -> list[DataFrame]:
     return df.partition_by("department")
 
 
+def get_file_date(file: Path) -> date:
+    creation_time: datetime = datetime.fromtimestamp(file.stat().st_birthtime)
+    return creation_time.date()
+
+
 def generate_report(categories: list[DataFrame]) -> None:
     wb: Workbook = Workbook(
-        CONST.OUTPUT_DIR / f"{CONST.START_TIME} Appointments per Department.xlsx"
+        CONST.OUTPUT_DIR / f"{CONST.START_TIME} Clients Scheduled per Department.xlsx"
     )
     try:
         header_format: Format = wb.add_format()
@@ -167,12 +186,27 @@ def generate_report(categories: list[DataFrame]) -> None:
         header_format.set_align("vcenter")
         header_format.set_font_size(18)
 
+        subheader_format: Format = wb.add_format()
+        subheader_format.set_bold()
+        subheader_format.set_align("center")
+        subheader_format.set_align("vcenter")
+
         date_format: Format = wb.add_format()
         date_format.set_num_format("yyyy/mm/dd")
 
         summary_sheet: Worksheet = wb.add_worksheet("Summary")
         summary_sheet.merge_range(
-            0, 0, 0, 1, "Appointments per Department", header_format
+            0, 0, 0, 1, "Clients Scheduled per Department", header_format
+        )
+        end_date: date = get_file_date(most_recent_file(CONST.INPUT_DIR))
+        start_date: date = end_date - timedelta(days=180)
+        summary_sheet.merge_range(
+            1,
+            0,
+            1,
+            1,
+            f"Date range: {start_date:%d/%m/%Y} through {end_date:%d/%m/%Y}",
+            subheader_format,
         )
 
         data: list[list[str | int]] = []
@@ -184,22 +218,24 @@ def generate_report(categories: list[DataFrame]) -> None:
             data_row.append(df.height)
             data.append(data_row)
 
-            df_sheet: Worksheet = wb.add_worksheet(department)
-            df_sheet.add_table(
-                0,
-                0,
-                df.height,
-                df.width - 2,
-                options={
-                    "data": list(df.drop("department").iter_rows()),
-                    "columns": [
-                        {"header": "Visit Number"},
-                        {"header": "Appointment Type"},
-                        {"header": "Appointment Date", "format": date_format},
-                    ],
-                },
-            )
-            df_sheet.autofit()
+            # df_sheet: Worksheet = wb.add_worksheet(department)
+            # df_sheet.add_table(
+            #     0,
+            #     0,
+            #     df.height,
+            #     df.width - 2,
+            #     options={
+            #         "data": list(df.drop("department").iter_rows()),
+            #         "columns": [
+            #             {"header": "Visit Number"},
+            #             {"header": "Appointment Type"},
+            #             {"header": "Appointment Date", "format": date_format},
+            #         ],
+            #     },
+            # )
+            # df_sheet.autofit()
+
+        total: int = sum([x[-1] for x in data if isinstance(x[-1], int)])
 
         summary_sheet.add_table(
             1,
@@ -212,7 +248,7 @@ def generate_report(categories: list[DataFrame]) -> None:
                         "header": "Department",
                         "total_string": "Total Booked Appointments",
                     },
-                    {"header": "Appointments Booked", "total_function": "sum"},
+                    {"header": "Appointments Booked", "total_string": f"{total}"},
                 ],
                 "data": data,
                 "total_row": True,

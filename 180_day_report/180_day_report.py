@@ -137,7 +137,7 @@ def initialize_browser_options() -> ChromiumOptions:
     return options
 
 
-async def login_amd(tab: Tab) -> None:
+async def login_to_amd(tab: Tab) -> None:
     await tab.go_to(r"https://static-100.advancedmd.com/apps/login/#/login")
 
     await asyncio.sleep(0.5 * CONST.DELAY)
@@ -164,51 +164,37 @@ async def login_amd(tab: Tab) -> None:
         print(e, "\nno snooze found")
 
 
-async def get_files_from_amd(browser: Chrome):
-    login_tab: Tab = await browser.start()
-    await login_amd(login_tab)
-
-    app_tab: Tab = await find_tab_by_url(
-        browser,
-        r"https://static-100.advancedmd.com/amds/pm/app/index.html#/",
-        10,
-        1 * CONST.DELAY,
-    )
-
-    await asyncio.sleep(2.5 * CONST.DELAY)
-
-    reports = await app_tab.find(
+async def open_reports_window(tab: Tab) -> None:
+    reports = await tab.find(
         tag_name="a", text="Reports", timeout=round(10 * CONST.DELAY)
     )
     await reports.click()
 
     await asyncio.sleep(1 * CONST.DELAY)
 
-    report_center = await app_tab.find(
+    report_center = await tab.find(
         text="Report Center", timeout=round(0.5 * CONST.DELAY)
     )
     await report_center.click()
+    await asyncio.sleep(2.5 * CONST.DELAY)
 
-    reports_tab: Tab = await find_tab_by_url(
-        browser,
-        r"https://static-100.advancedmd.com/practicemanager/reportcenter/#/main/home",
-        5,
-        0.5 * CONST.DELAY,
-    )
 
-    report_text_field = await reports_tab.find(placeholder="Find a Report...")
-    await report_text_field.type_text("Unsigned Chart Items")
+async def open_report(tab: Tab, report_title: str) -> None:
+    report_text_field = await tab.find(placeholder="Find a Report...")
+    await report_text_field.type_text(report_title)
 
-    report_line_item = await reports_tab.find(
+    report_line_item = await tab.find(
         tag_name="span",
-        text="Unsigned Chart Items",
+        text=report_title,
         timeout=round(2.5 * CONST.DELAY),
     )
     await report_line_item.click()
 
     await asyncio.sleep(1 * CONST.DELAY)
 
-    export_checkbox = await reports_tab.find(
+
+async def set_export_to_csv(tab) -> None:
+    export_checkbox = await tab.find(
         tag_name="input",
         type="checkbox",
         class_name="export-checkbox",
@@ -218,15 +204,35 @@ async def get_files_from_amd(browser: Chrome):
 
     await asyncio.sleep(1 * CONST.DELAY)
 
-    export_dropdown = await reports_tab.find(
-        tag_name="select", class_name="export-select"
-    )
+    export_dropdown = await tab.find(tag_name="select", class_name="export-select")
     await export_dropdown.click()
 
-    export_line_item = await reports_tab.find(
+    export_line_item = await tab.find(
         text="CSV(COMMA DELIMITED)", timeout=round(5 * CONST.DELAY)
     )
     await export_line_item.click()
+
+
+async def get_files_from_amd(browser: Chrome):
+    login_tab: Tab = await browser.start()
+    await login_to_amd(login_tab)
+
+    app_tab: Tab = await find_tab_by_url(
+        browser,
+        r"https://static-100.advancedmd.com/amds/pm/app/index.html#/",
+        10,
+        1 * CONST.DELAY,
+    )
+    await open_reports_window(app_tab)
+
+    reports_tab: Tab = await find_tab_by_url(
+        browser,
+        r"https://static-100.advancedmd.com/practicemanager/reportcenter/#/main/home",
+        5,
+        0.5 * CONST.DELAY,
+    )
+    await open_report(reports_tab, "Unsigned Chart Items")
+    await set_export_to_csv(reports_tab)
 
 
 async def find_tab_by_url(

@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import math
 import os
@@ -13,15 +14,19 @@ import pydoll
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from msgspec import Struct
-from pydoll import ChromiumOptions
+from pydoll import Chrome, ChromiumOptions, Tab
+from pydoll.browser.chromium.base import Browser
+from pydoll.elements.web_element import WebElement
+from pydoll.exceptions import BrowserNotRunning
 
 load_dotenv()
 
 
 # before constants as constants uses it for a const
 def get_cpu_load_delay() -> float:
-    print("Start CPU Load Profile, please wait 10s...")
-    psutil.cpu_percent(interval=10)  # initial call to start cpu profile
+    INTERVAL: float = 2.5
+    print(f"Start CPU Load Profile, please wait {INTERVAL}s...")
+    psutil.cpu_percent(interval=INTERVAL)  # initial call to start cpu profile
     print("Getting load...")
     cpu_load: float = psutil.cpu_percent(interval=1)  # followup call to get cpu profile
     print(f"cpu_load = {cpu_load:.2f}%")
@@ -49,7 +54,7 @@ class _Constants(Struct, frozen=True, kw_only=True):
 
     AMD_USERNAME: str = os.environ["AMD_USERNAME"]
     AMD_PASSWORD: str = os.environ["AMD_PASSWORD"]
-    AMD_OFFICE_KEY: str = os.environ["AMD_USERNAME"]
+    AMD_OFFICE_KEY: str = os.environ["AMD_OFFICE_KEY"]
 
     STMP_SERVER: Final[str] = os.environ["STMP_SERVER"]
     STMP_PORT: Final[int] = int(os.environ["STMP_PORT"])
@@ -83,6 +88,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
         return self.__repr__()
 
 
+class TabNotFound(Exception): ...
+
+
 CONST: Final[_Constants] = _Constants()
 
 
@@ -111,7 +119,7 @@ def initialize_ibis() -> BaseBackend:
     return ibis.duckdb.connect()
 
 
-def initialize_pydoll() -> ChromiumOptions:
+def initialize_browser_options() -> ChromiumOptions:
     options: ChromiumOptions = pydoll.ChromiumOptions()
     options.start_timeout = round(15 * CONST.DELAY)
     options.block_popups = False
@@ -129,10 +137,59 @@ def initialize_pydoll() -> ChromiumOptions:
     return options
 
 
-def main() -> None:
+async def get_files_from_amd(browser: Chrome):
+    login_tab: Tab = await browser.start()
+    await login_tab.go_to(r"https://static-100.advancedmd.com/apps/login/#/login")
 
-    initialize_ibis()
+    await asyncio.sleep(0.5 * CONST.DELAY)
+
+    login: WebElement = await login_tab.find(
+        id="loginName", timeout=round(8 * CONST.DELAY)
+    )
+    await login.type_text(CONST.AMD_USERNAME)
+
+    password: WebElement = await login_tab.find(id="password")
+    await password.type_text(CONST.AMD_PASSWORD)
+
+    office_key: WebElement = await login_tab.find(id="officeKey")
+    await office_key.type_text(CONST.AMD_OFFICE_KEY)
+
+    # await asyncio.sleep(0.5 * CONST.DELAY)
+
+    button: WebElement = await login_tab.find(tag_name="button", type="submit")
+    await button.click()
+
+    app_tab: Tab = await find_tab(
+        browser,
+        r"https://static-100.advancedmd.com/amds/pm/app/index.html#/",
+        10,
+        1 * CONST.DELAY,
+    )
+
+
+async def find_tab(browser: Browser, url: str, attempts: int, delay: float) -> Tab:
+    for _ in range(attempts):
+        for t in await browser.get_opened_tabs():
+            t_url: str = await t.current_url()
+            if t_url == url:
+                return t
+        await asyncio.sleep(delay)
+    raise TabNotFound(f"Tab '{url}' not found.")
+
+
+async def main() -> None:
+    try:
+        browser: Chrome = pydoll.Chrome(initialize_browser_options())
+        files = await get_files_from_amd(browser)
+        await asyncio.sleep(30)
+        con: BaseBackend = initialize_ibis()
+    finally:
+        try:
+            con.disconnect()
+            await browser.stop()
+        except BrowserNotRunning as e:
+            print(e)
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

@@ -4,6 +4,7 @@ import math
 import os
 import pathlib
 import zoneinfo
+from collections.abc import Iterable
 from datetime import date, timedelta, tzinfo
 from pathlib import Path
 from typing import Final, final
@@ -15,6 +16,7 @@ import pydoll
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
+from ibis.expr.types import IntegerScalar
 from msgspec import Struct
 from pydoll import Chrome, ChromiumOptions, Tab
 from pydoll.browser.chromium.base import Browser
@@ -115,12 +117,6 @@ def most_recent_file(dir: Path, stem: str | Path | None = None) -> Path:
             )
 
 
-def initialize_ibis() -> BaseBackend:
-    ibis.options.interactive = True
-    ibis.options.verbose = False
-    return ibis.duckdb.connect()
-
-
 def initialize_browser_options() -> ChromiumOptions:
     options: ChromiumOptions = pydoll.ChromiumOptions()
     options.start_timeout = round(15 * CONST.DELAY)
@@ -134,7 +130,7 @@ def initialize_browser_options() -> ChromiumOptions:
     options.add_argument("--disable-background-networking")
     options.add_argument("--disable-sync")
     options.add_argument("--disable-translate")
-    # options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
+    options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
 
     return options
 
@@ -321,15 +317,65 @@ async def get_files_from_amd(browser: Chrome) -> list[Path]:
     return await get_report_csvs(reports_tab)
 
 
-def ingest_files(files) -> Table: ...
+def initialize_ibis() -> BaseBackend:
+    ibis.options.interactive = True
+    ibis.options.verbose = False
+    return ibis.duckdb.connect()
+
+
+def ingest_files(con: BaseBackend, files: Iterable[Path]) -> Table:
+    # duckdb can read multiple csv at a time from a list
+    table: Table = con.read_csv(files)  # ty: ignore[invalid-argument-type]
+    table: Table = table.drop(
+        "DaterangeParam",
+        "LicenseKey",
+        "DepartmentParam",
+        "ItemStatusAndTypeParam",
+        "ProviderProfilesParam",
+        "IncludeProvidersParams",
+        "ProviderTotalItems",
+        "Textbox73",
+        "Status",
+        "Details",
+        "TotalItems",
+    ).rename(
+        provider_name="Textbox115",
+        client_name="PatientName",
+        item_type="ItemType",
+        item_title="ChartItem",
+        item_date="CreationDate",
+    )
+    table: Table = (
+        table.filter(table.item_type.isin(["NOTE", "CHARGE SLIP"]))
+        .filter(
+            ~table.item_title.isin(["System_VitalsGhostNote", "System_Flowsheet_9"])
+        )
+        .mutate(provider_name=table.provider_name.re_replace(r"^.+ (.+)$", r"\1"))
+        .order_by("item_date")
+    )
+    print(table)
+    return table
+
+
+def get_number_of_providers(table: Table) -> int:
+    num: IntegerScalar = table.provider_name.nunique()
+    return int(num.execute())
 
 
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        files: list[Path] = await get_files_from_amd(browser)
+        # files: list[Path] = await get_files_from_amd(browser)
+        files: list[Path] = sorted(
+            (f for f in CONST.INPUT_DIR.iterdir() if f.is_file()),
+            key=lambda f: f.stat().st_mtime,
+            reverse=True,
+        )[:3]
+
         con: BaseBackend = initialize_ibis()
-        table: Table = ingest_files(files)
+        table: Table = ingest_files(con, files)
+        number_of_providers: int = get_number_of_providers(table)
+        number_of_items: int = get_number_of_items(table)
     finally:
         try:
             if con:

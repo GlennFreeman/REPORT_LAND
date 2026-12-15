@@ -137,34 +137,36 @@ def initialize_browser_options() -> ChromiumOptions:
     return options
 
 
-async def get_files_from_amd(browser: Chrome):
-    login_tab: Tab = await browser.start()
-    await login_tab.go_to(r"https://static-100.advancedmd.com/apps/login/#/login")
+async def login_amd(tab: Tab) -> None:
+    await tab.go_to(r"https://static-100.advancedmd.com/apps/login/#/login")
 
     await asyncio.sleep(0.5 * CONST.DELAY)
 
-    login: WebElement = await login_tab.find(
-        id="loginName", timeout=round(8 * CONST.DELAY)
-    )
+    login: WebElement = await tab.find(id="loginName", timeout=round(8 * CONST.DELAY))
     await login.type_text(CONST.AMD_USERNAME)
 
-    password: WebElement = await login_tab.find(id="password")
+    password: WebElement = await tab.find(id="password")
     await password.type_text(CONST.AMD_PASSWORD)
 
-    office_key: WebElement = await login_tab.find(id="officeKey")
+    office_key: WebElement = await tab.find(id="officeKey")
     await office_key.type_text(CONST.AMD_OFFICE_KEY)
 
-    button: WebElement = await login_tab.find(tag_name="button", type="submit")
+    button: WebElement = await tab.find(tag_name="button", type="submit")
     await button.click()
 
     try:
-        snooze: WebElement | None = await login_tab.find(
+        snooze: WebElement | None = await tab.find(
             text=" Snooze all ", timeout=round(8 * CONST.DELAY)
         )
         if snooze:
             await snooze.click()
     except (ElementNotFound, WaitElementTimeout) as e:
         print(e, "\nno snooze found")
+
+
+async def get_files_from_amd(browser: Chrome):
+    login_tab: Tab = await browser.start()
+    await login_amd(login_tab)
 
     app_tab: Tab = await find_tab_by_url(
         browser,

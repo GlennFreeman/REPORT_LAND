@@ -173,6 +173,37 @@ async def get_files_from_amd(browser: Chrome):
         1 * CONST.DELAY,
     )
 
+    await asyncio.sleep(2.5 * CONST.DELAY)
+
+    reports = await app_tab.find(
+        tag_name="a", text="Reports", timeout=round(10 * CONST.DELAY)
+    )
+    await reports.click()
+
+    await asyncio.sleep(1 * CONST.DELAY)
+
+    report_center = await app_tab.find(
+        text="Report Center", timeout=round(0.5 * CONST.DELAY)
+    )
+    await report_center.click()
+
+    reports_tab: Tab = await find_tab_by_url(
+        browser,
+        r"https://static-100.advancedmd.com/practicemanager/reportcenter/#/main/home",
+        5,
+        0.5 * CONST.DELAY,
+    )
+
+    report_text_field = await reports_tab.find(placeholder="Find a Report...")
+    await report_text_field.type_text("Unsigned Chart Items")
+
+    report_line_item = await reports_tab.find(
+        tag_name="span",
+        text="Unsigned Chart Items",
+        timeout=round(2.5 * CONST.DELAY),
+    )
+    await report_line_item.click()
+
 
 async def find_tab_by_url(
     browser: Browser, url: str, attempts: int, delay: float

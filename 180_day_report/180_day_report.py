@@ -4,7 +4,7 @@ import math
 import os
 import pathlib
 import zoneinfo
-from datetime import date, tzinfo
+from datetime import date, timedelta, tzinfo
 from pathlib import Path
 from typing import Final, final
 
@@ -229,9 +229,51 @@ async def set_other_providers_checkbox_to_on() -> None:
     await asyncio.sleep(0.1 * CONST.DELAY)
 
 
-async def goto_high_date_textfield() -> None:
+async def bring_date_textfields_into_view() -> None:
     pdi.press("tab", 12, 0.125)
     await asyncio.sleep(0.1 * CONST.DELAY)
+
+
+async def get_report_csvs(tab: Tab) -> None:
+    high_date: date = CONST.START_DATE
+    low_date: date = CONST.END_DATE
+    interval: timedelta = datetime.timedelta(59)
+    day: timedelta = datetime.timedelta(1)
+    intermediate_date = max(high_date - interval, low_date)
+    date_format = "%m/%d/%Y"
+    i = 1
+    while high_date >= low_date:
+        date_low_input = await tab.find(id="dtpLow")
+        await date_low_input.click()
+        await tab.keyboard.hotkey(pydoll.Key.CONTROL, pydoll.Key.A)
+        await tab.keyboard.press(pydoll.Key.BACKSPACE)
+        await asyncio.sleep(0.1 * CONST.DELAY)
+
+        await tab.keyboard.type_text(intermediate_date.strftime(date_format))
+        date_high_input = await tab.find(id="dtpHigh")
+        await date_high_input.click()
+        await tab.keyboard.hotkey(pydoll.Key.CONTROL, pydoll.Key.A)
+        await tab.keyboard.press(pydoll.Key.BACKSPACE)
+        await asyncio.sleep(0.1 * CONST.DELAY)
+        await tab.keyboard.type_text(high_date.strftime(date_format))
+
+        high_date = intermediate_date - day
+        intermediate_date = max(high_date - interval, low_date)
+
+        await asyncio.sleep(1.5 * CONST.DELAY)
+        run_report = await tab.find(tag_name="button", text="Run Report")
+
+        async with tab.expect_download():
+            await run_report.click()
+
+        await asyncio.sleep(2.5 * CONST.DELAY)
+        back_button = await tab.find(tag_name="button", text="Back")
+        await back_button.click()
+        await asyncio.sleep(3 * CONST.DELAY)
+        file: Path = most_recent_file(CONST.INPUT_DIR)
+        file.rename(file.with_stem(f"{i}_{CONST.START_TIME}"))
+        print(file)
+        i += 1
 
 
 async def get_files_from_amd(browser: Chrome):
@@ -255,7 +297,8 @@ async def get_files_from_amd(browser: Chrome):
     await open_report(reports_tab, "Unsigned Chart Items")
     await set_export_to_csv(reports_tab)
     await set_other_providers_checkbox_to_on()
-    await goto_high_date_textfield()
+    await bring_date_textfields_into_view()
+    await get_report_csvs(reports_tab)
 
 
 async def find_tab_by_url(

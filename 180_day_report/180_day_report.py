@@ -9,6 +9,7 @@ from typing import Final, final
 
 import ibis
 import psutil
+import pydoll
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from msgspec import Struct
@@ -110,8 +111,8 @@ def initialize_ibis() -> BaseBackend:
     return ibis.duckdb.connect()
 
 
-def initialize_pydoll():
-    options = ChromiumOptions()
+def initialize_pydoll() -> ChromiumOptions:
+    options: ChromiumOptions = pydoll.ChromiumOptions()
     options.start_timeout = round(15 * CONST.DELAY)
     options.block_popups = False
     options.block_notifications = True
@@ -124,6 +125,8 @@ def initialize_pydoll():
     options.add_argument("--disable-sync")
     options.add_argument("--disable-translate")
     options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
+
+    return options
 
 
 def main() -> None:

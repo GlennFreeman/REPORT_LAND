@@ -7,7 +7,7 @@ import zoneinfo
 from collections.abc import Iterable
 from datetime import date, timedelta, tzinfo
 from pathlib import Path
-from typing import Final, final
+from typing import Final, Sequence, SupportsInt, cast, final
 
 import ibis
 import psutil
@@ -323,7 +323,7 @@ def initialize_ibis() -> BaseBackend:
     return ibis.duckdb.connect()
 
 
-def ingest_files(con: BaseBackend, files: Iterable[Path]) -> Table:
+def ingest_files(con: BaseBackend, files: Sequence[Path]) -> Table:
     # duckdb can read multiple csv at a time from a list
     table: Table = con.read_csv(files)  # ty: ignore[invalid-argument-type]
     table: Table = table.drop(
@@ -359,7 +359,12 @@ def ingest_files(con: BaseBackend, files: Iterable[Path]) -> Table:
 
 def get_number_of_providers(table: Table) -> int:
     num: IntegerScalar = table.provider_name.nunique()
-    return int(num.execute())
+    return int(cast(SupportsInt, num.execute()))
+
+
+def get_number_of_items(table: Table) -> int:
+    num: IntegerScalar = table.count()
+    return int(cast(SupportsInt, num.execute()))
 
 
 async def main() -> None:

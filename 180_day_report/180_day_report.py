@@ -14,6 +14,7 @@ import pydirectinput as pdi
 import pydoll
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
+from ibis.expr.api import Table
 from msgspec import Struct
 from pydoll import Chrome, ChromiumOptions, Tab
 from pydoll.browser.chromium.base import Browser
@@ -133,9 +134,23 @@ def initialize_browser_options() -> ChromiumOptions:
     options.add_argument("--disable-background-networking")
     options.add_argument("--disable-sync")
     options.add_argument("--disable-translate")
-    options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
+    # options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
 
     return options
+
+
+async def find_tab_by_url(
+    browser: Browser, url: str, attempts: int, delay: float
+) -> Tab:
+    for i in range(attempts):
+        for t in await browser.get_opened_tabs():
+            t_url: str = await t.current_url()
+            if t_url == url:
+                print(f"Found {url} after {i} attempts.")
+                return t
+        print(f"attempt {i} for finding: {url}")
+        await asyncio.sleep(delay)
+    raise TabNotFound(f"Tab '{url}' not found.")
 
 
 async def login_to_amd(tab: Tab) -> None:
@@ -236,7 +251,8 @@ async def bring_date_textfields_into_view() -> None:
     await asyncio.sleep(0.1 * CONST.DELAY)
 
 
-async def get_report_csvs(tab: Tab) -> None:
+async def get_report_csvs(tab: Tab) -> list[Path]:
+    files: list[Path] = []
     high_date: date = CONST.START_DATE
     low_date: date = CONST.END_DATE
     interval: timedelta = datetime.timedelta(59)
@@ -265,7 +281,7 @@ async def get_report_csvs(tab: Tab) -> None:
         await asyncio.sleep(1.5 * CONST.DELAY)
         run_report: WebElement = await tab.find(tag_name="button", text="Run Report")
 
-        async with tab.expect_download():
+        async with tab.expect_download(CONST.INPUT_DIR):
             await run_report.click()
 
         await asyncio.sleep(2.5 * CONST.DELAY)
@@ -273,12 +289,14 @@ async def get_report_csvs(tab: Tab) -> None:
         await back_button.click()
         await asyncio.sleep(3 * CONST.DELAY)
         file: Path = most_recent_file(CONST.INPUT_DIR)
-        file.rename(file.with_stem(f"{i}_{CONST.START_TIME}"))
+        file: Path = file.rename(file.with_stem(f"{i}_{CONST.START_TIME}"))
         print(file)
+        files.append(file)
         i += 1
+    return files
 
 
-async def get_files_from_amd(browser: Chrome):
+async def get_files_from_amd(browser: Chrome) -> list[Path]:
     login_tab: Tab = await browser.start()
     await login_to_amd(login_tab)
 
@@ -300,29 +318,18 @@ async def get_files_from_amd(browser: Chrome):
     await set_export_to_csv(reports_tab)
     await set_other_providers_checkbox_to_on()
     await bring_date_textfields_into_view()
-    await get_report_csvs(reports_tab)
+    return await get_report_csvs(reports_tab)
 
 
-async def find_tab_by_url(
-    browser: Browser, url: str, attempts: int, delay: float
-) -> Tab:
-    for i in range(attempts):
-        for t in await browser.get_opened_tabs():
-            t_url: str = await t.current_url()
-            if t_url == url:
-                print(f"Found {url} after {i} attempts.")
-                return t
-        print(f"attempt {i} for finding: {url}")
-        await asyncio.sleep(delay)
-    raise TabNotFound(f"Tab '{url}' not found.")
+def ingest_files(files) -> Table: ...
 
 
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        files = await get_files_from_amd(browser)
-        await asyncio.sleep(30)
+        files: list[Path] = await get_files_from_amd(browser)
         con: BaseBackend = initialize_ibis()
+        table: Table = ingest_files(files)
     finally:
         try:
             if con:

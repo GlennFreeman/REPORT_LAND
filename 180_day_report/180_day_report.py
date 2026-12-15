@@ -166,14 +166,14 @@ async def login_to_amd(tab: Tab) -> None:
 
 
 async def open_reports_window(tab: Tab) -> None:
-    reports = await tab.find(
+    reports: WebElement = await tab.find(
         tag_name="a", text="Reports", timeout=round(10 * CONST.DELAY)
     )
     await reports.click()
 
     await asyncio.sleep(1 * CONST.DELAY)
 
-    report_center = await tab.find(
+    report_center: WebElement = await tab.find(
         text="Report Center", timeout=round(0.5 * CONST.DELAY)
     )
     await report_center.click()
@@ -181,10 +181,10 @@ async def open_reports_window(tab: Tab) -> None:
 
 
 async def open_report(tab: Tab, report_title: str) -> None:
-    report_text_field = await tab.find(placeholder="Find a Report...")
+    report_text_field: WebElement = await tab.find(placeholder="Find a Report...")
     await report_text_field.type_text(report_title)
 
-    report_line_item = await tab.find(
+    report_line_item: WebElement = await tab.find(
         tag_name="span",
         text=report_title,
         timeout=round(2.5 * CONST.DELAY),
@@ -194,8 +194,8 @@ async def open_report(tab: Tab, report_title: str) -> None:
     await asyncio.sleep(1 * CONST.DELAY)
 
 
-async def set_export_to_csv(tab) -> None:
-    export_checkbox = await tab.find(
+async def set_export_to_csv(tab: Tab) -> None:
+    export_checkbox: WebElement = await tab.find(
         tag_name="input",
         type="checkbox",
         class_name="export-checkbox",
@@ -205,10 +205,12 @@ async def set_export_to_csv(tab) -> None:
 
     await asyncio.sleep(1 * CONST.DELAY)
 
-    export_dropdown = await tab.find(tag_name="select", class_name="export-select")
+    export_dropdown: WebElement = await tab.find(
+        tag_name="select", class_name="export-select"
+    )
     await export_dropdown.click()
 
-    export_line_item = await tab.find(
+    export_line_item: WebElement = await tab.find(
         text="CSV(COMMA DELIMITED)", timeout=round(5 * CONST.DELAY)
     )
     await export_line_item.click()
@@ -239,11 +241,11 @@ async def get_report_csvs(tab: Tab) -> None:
     low_date: date = CONST.END_DATE
     interval: timedelta = datetime.timedelta(59)
     day: timedelta = datetime.timedelta(1)
-    intermediate_date = max(high_date - interval, low_date)
+    intermediate_date: date = max(high_date - interval, low_date)
     date_format = "%m/%d/%Y"
     i = 1
     while high_date >= low_date:
-        date_low_input = await tab.find(id="dtpLow")
+        date_low_input: WebElement = await tab.find(id="dtpLow")
         await date_low_input.click()
         await tab.keyboard.hotkey(pydoll.Key.CONTROL, pydoll.Key.A)
         await tab.keyboard.press(pydoll.Key.BACKSPACE)
@@ -261,13 +263,13 @@ async def get_report_csvs(tab: Tab) -> None:
         intermediate_date = max(high_date - interval, low_date)
 
         await asyncio.sleep(1.5 * CONST.DELAY)
-        run_report = await tab.find(tag_name="button", text="Run Report")
+        run_report: WebElement = await tab.find(tag_name="button", text="Run Report")
 
         async with tab.expect_download():
             await run_report.click()
 
         await asyncio.sleep(2.5 * CONST.DELAY)
-        back_button = await tab.find(tag_name="button", text="Back")
+        back_button: WebElement = await tab.find(tag_name="button", text="Back")
         await back_button.click()
         await asyncio.sleep(3 * CONST.DELAY)
         file: Path = most_recent_file(CONST.INPUT_DIR)

@@ -204,6 +204,28 @@ async def get_files_from_amd(browser: Chrome):
     )
     await report_line_item.click()
 
+    await asyncio.sleep(1 * CONST.DELAY)
+
+    export_checkbox = await reports_tab.find(
+        tag_name="input",
+        type="checkbox",
+        class_name="export-checkbox",
+        timeout=round(3.33333 * CONST.DELAY),
+    )
+    await export_checkbox.click()
+
+    await asyncio.sleep(1 * CONST.DELAY)
+
+    export_dropdown = await reports_tab.find(
+        tag_name="select", class_name="export-select"
+    )
+    await export_dropdown.click()
+
+    export_line_item = await reports_tab.find(
+        text="CSV(COMMA DELIMITED)", timeout=round(5 * CONST.DELAY)
+    )
+    await export_line_item.click()
+
 
 async def find_tab_by_url(
     browser: Browser, url: str, attempts: int, delay: float

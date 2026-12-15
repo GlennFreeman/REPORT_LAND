@@ -1,4 +1,5 @@
 import datetime
+import os
 import pathlib
 import zoneinfo
 from datetime import tzinfo
@@ -27,6 +28,10 @@ class _Constants(Struct, frozen=True, kw_only=True):
     LOG_FILE: Final[Path] = DIRECTORY / "_0_LOGS" / f"🗐{START_TIME}.log"
     INPUT_DIR: Final[Path] = DIRECTORY / "_1_INPUTS"
     OUTPUT_DIR: Final[Path] = DIRECTORY / "_2_OUTPUTS"
+
+    AMD_USERNAME: str = os.environ["AMD_USERNAME"]
+    AMD_PASSWORD: str = os.environ["AMD_PASSWORD"]
+    AMD_OFFICE_KEY: str = os.environ["AMD_USERNAME"]
 
     @final
     def __post_init__(self):

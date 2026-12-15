@@ -4,10 +4,10 @@ import math
 import os
 import pathlib
 import zoneinfo
-from collections.abc import Iterable
+from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
 from pathlib import Path
-from typing import Final, Sequence, SupportsInt, cast, final
+from typing import Final, SupportsInt, cast, final
 
 import ibis
 import psutil
@@ -370,17 +370,18 @@ def get_number_of_items(table: Table) -> int:
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        # files: list[Path] = await get_files_from_amd(browser)
-        files: list[Path] = sorted(
+        # report_files: list[Path] = await get_files_from_amd(browser)
+        report_files: list[Path] = sorted(
             (f for f in CONST.INPUT_DIR.iterdir() if f.is_file()),
             key=lambda f: f.stat().st_mtime,
             reverse=True,
         )[:3]
 
         con: BaseBackend = initialize_ibis()
-        table: Table = ingest_files(con, files)
+        table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)
         number_of_items: int = get_number_of_items(table)
+        excel_report: Path = make_excel_report(table)
     finally:
         try:
             if con:

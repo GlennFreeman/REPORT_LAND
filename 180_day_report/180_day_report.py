@@ -17,7 +17,7 @@ from msgspec import Struct
 from pydoll import Chrome, ChromiumOptions, Tab
 from pydoll.browser.chromium.base import Browser
 from pydoll.elements.web_element import WebElement
-from pydoll.exceptions import BrowserNotRunning
+from pydoll.exceptions import BrowserNotRunning, ElementNotFound
 
 load_dotenv()
 
@@ -154,10 +154,17 @@ async def get_files_from_amd(browser: Chrome):
     office_key: WebElement = await login_tab.find(id="officeKey")
     await office_key.type_text(CONST.AMD_OFFICE_KEY)
 
-    # await asyncio.sleep(0.5 * CONST.DELAY)
-
     button: WebElement = await login_tab.find(tag_name="button", type="submit")
     await button.click()
+
+    try:
+        snooze = await login_tab.find(
+            text=" Snooze all ", timeout=round(8 * CONST.DELAY), raise_exc=False
+        )
+        if snooze:
+            await snooze.click()
+    except ElementNotFound as e:
+        print(e, "no snooze found")
 
     app_tab: Tab = await find_tab(
         browser,
@@ -166,13 +173,17 @@ async def get_files_from_amd(browser: Chrome):
         1 * CONST.DELAY,
     )
 
+    app_tab.
+
 
 async def find_tab(browser: Browser, url: str, attempts: int, delay: float) -> Tab:
-    for _ in range(attempts):
+    for i in range(attempts):
         for t in await browser.get_opened_tabs():
             t_url: str = await t.current_url()
             if t_url == url:
+                print(f"Found {url} after {i} attempts.")
                 return t
+        print(f"attempt {i} for finding: {url}")
         await asyncio.sleep(delay)
     raise TabNotFound(f"Tab '{url}' not found.")
 

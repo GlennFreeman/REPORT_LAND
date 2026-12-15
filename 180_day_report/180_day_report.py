@@ -196,11 +196,13 @@ async def main() -> None:
         con: BaseBackend = initialize_ibis()
     finally:
         try:
-            con.disconnect()
+            if con:
+                con.disconnect()
         except UnboundLocalError as e:
             print(e)
         try:
-            await browser.stop()
+            if browser:
+                await browser.stop()
         except BrowserNotRunning as e:
             print(e)
 

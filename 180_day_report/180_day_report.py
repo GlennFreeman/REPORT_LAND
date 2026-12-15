@@ -197,8 +197,11 @@ async def main() -> None:
     finally:
         try:
             con.disconnect()
+        except UnboundLocalError as e:
+            print(e)
+        try:
             await browser.stop()
-        except (BrowserNotRunning, UnboundLocalError) as e:
+        except BrowserNotRunning as e:
             print(e)
 
 

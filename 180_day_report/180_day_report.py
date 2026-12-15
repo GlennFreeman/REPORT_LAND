@@ -1,4 +1,5 @@
 import datetime
+import math
 import os
 import pathlib
 import zoneinfo
@@ -7,11 +8,27 @@ from pathlib import Path
 from typing import Final, final
 
 import ibis
+import psutil
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from msgspec import Struct
+from pydoll import ChromiumOptions
 
 load_dotenv()
+
+
+# before constants as constants uses it for a const
+def get_cpu_load_delay() -> float:
+    print("Start CPU Load Profile, please wait 10s...")
+    psutil.cpu_percent(interval=10)  # initial call to start cpu profile
+    print("Getting load...")
+    cpu_load: float = psutil.cpu_percent(interval=1)  # followup call to get cpu profile
+    print(f"cpu_load = {cpu_load:.2f}%")
+    # bounded between [0,100] outputs close to 1 at 0, close to 2.5 at 100
+    # uses approxamate sigmoidal curve to tweak the ramp from 1 to 2.5
+    cpu_load: float = (1.6 / (1 + math.exp(-0.0625 * (cpu_load - 45)))) + 0.938
+    print(f"delay_factor = {cpu_load}")
+    return cpu_load
 
 
 @final
@@ -32,6 +49,8 @@ class _Constants(Struct, frozen=True, kw_only=True):
     AMD_USERNAME: str = os.environ["AMD_USERNAME"]
     AMD_PASSWORD: str = os.environ["AMD_PASSWORD"]
     AMD_OFFICE_KEY: str = os.environ["AMD_USERNAME"]
+
+    DELAY: Final[float] = get_cpu_load_delay()
 
     @final
     def __post_init__(self):
@@ -74,3 +93,28 @@ def initialize_ibis() -> BaseBackend:
     ibis.options.interactive = True
     ibis.options.verbose = False
     return ibis.duckdb.connect()
+
+
+def initialize_pydoll():
+    options = ChromiumOptions()
+    options.start_timeout = round(15 * CONST.DELAY)
+    options.block_popups = False
+    options.block_notifications = True
+    options.password_manager_enabled = False
+    options.add_argument("--start-maximized")
+    options.add_argument("--disable-extensions")
+    options.add_argument("--disable-gpu")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-background-networking")
+    options.add_argument("--disable-sync")
+    options.add_argument("--disable-translate")
+    options.set_default_download_directory(str(CONST.INPUT_DIR.resolve()))
+
+
+def main() -> None:
+
+    initialize_ibis()
+
+
+if __name__ == "__main__":
+    main()

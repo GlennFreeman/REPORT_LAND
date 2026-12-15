@@ -10,6 +10,7 @@ from typing import Final, final
 
 import ibis
 import psutil
+import pydirectinput as pdi
 import pydoll
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
@@ -212,6 +213,26 @@ async def set_export_to_csv(tab) -> None:
     )
     await export_line_item.click()
 
+    await asyncio.sleep(0.125 * CONST.DELAY)
+
+    pdi.press("up")
+    pdi.press("space")
+
+    await asyncio.sleep(0.125 * CONST.DELAY)
+
+
+async def set_other_providers_checkbox_to_on() -> None:
+    pdi.press("tab", 15, 0.125)
+
+    await asyncio.sleep(0.1 * CONST.DELAY)
+    pdi.press("space")
+    await asyncio.sleep(0.1 * CONST.DELAY)
+
+
+async def goto_high_date_textfield() -> None:
+    pdi.press("tab", 12, 0.125)
+    await asyncio.sleep(0.1 * CONST.DELAY)
+
 
 async def get_files_from_amd(browser: Chrome):
     login_tab: Tab = await browser.start()
@@ -233,6 +254,8 @@ async def get_files_from_amd(browser: Chrome):
     )
     await open_report(reports_tab, "Unsigned Chart Items")
     await set_export_to_csv(reports_tab)
+    await set_other_providers_checkbox_to_on()
+    await goto_high_date_textfield()
 
 
 async def find_tab_by_url(

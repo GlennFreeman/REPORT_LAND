@@ -3,7 +3,7 @@ import math
 import os
 import pathlib
 import zoneinfo
-from datetime import tzinfo
+from datetime import date, tzinfo
 from pathlib import Path
 from typing import Final, final
 
@@ -49,6 +49,21 @@ class _Constants(Struct, frozen=True, kw_only=True):
     AMD_USERNAME: str = os.environ["AMD_USERNAME"]
     AMD_PASSWORD: str = os.environ["AMD_PASSWORD"]
     AMD_OFFICE_KEY: str = os.environ["AMD_USERNAME"]
+
+    STMP_SERVER: Final[str] = os.environ["STMP_SERVER"]
+    STMP_PORT: Final[int] = int(os.environ["STMP_PORT"])
+    STMP_SENDER: Final[str] = os.environ["STMP_SENDER"]
+    STMP_PASSWORD: Final[str] = os.environ["STMP_PASSWORD"]
+    STMP_RECIVER: Final[str] = os.environ["STMP_RECIVER"]
+
+    START_DATE: Final[date] = datetime.datetime.now(
+        tz=TIMEZONE
+    ).date() - datetime.timedelta(
+        days=(datetime.datetime.now(tz=TIMEZONE).date().weekday() + 4)
+    )
+    END_DATE: Final[date] = datetime.datetime.now(
+        tz=TIMEZONE
+    ).date() - datetime.timedelta(180)
 
     DELAY: Final[float] = get_cpu_load_delay()
 

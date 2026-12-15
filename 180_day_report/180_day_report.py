@@ -17,7 +17,7 @@ from msgspec import Struct
 from pydoll import Chrome, ChromiumOptions, Tab
 from pydoll.browser.chromium.base import Browser
 from pydoll.elements.web_element import WebElement
-from pydoll.exceptions import BrowserNotRunning, ElementNotFound
+from pydoll.exceptions import BrowserNotRunning, ElementNotFound, WaitElementTimeout
 
 load_dotenv()
 
@@ -158,25 +158,25 @@ async def get_files_from_amd(browser: Chrome):
     await button.click()
 
     try:
-        snooze = await login_tab.find(
-            text=" Snooze all ", timeout=round(8 * CONST.DELAY), raise_exc=False
+        snooze: WebElement | None = await login_tab.find(
+            text=" Snooze all ", timeout=round(8 * CONST.DELAY)
         )
         if snooze:
             await snooze.click()
-    except ElementNotFound as e:
-        print(e, "no snooze found")
+    except (ElementNotFound, WaitElementTimeout) as e:
+        print(e, "\nno snooze found")
 
-    app_tab: Tab = await find_tab(
+    app_tab: Tab = await find_tab_by_url(
         browser,
         r"https://static-100.advancedmd.com/amds/pm/app/index.html#/",
         10,
         1 * CONST.DELAY,
     )
 
-    app_tab.
 
-
-async def find_tab(browser: Browser, url: str, attempts: int, delay: float) -> Tab:
+async def find_tab_by_url(
+    browser: Browser, url: str, attempts: int, delay: float
+) -> Tab:
     for i in range(attempts):
         for t in await browser.get_opened_tabs():
             t_url: str = await t.current_url()
@@ -198,7 +198,7 @@ async def main() -> None:
         try:
             con.disconnect()
             await browser.stop()
-        except BrowserNotRunning as e:
+        except (BrowserNotRunning, UnboundLocalError) as e:
             print(e)
 
 

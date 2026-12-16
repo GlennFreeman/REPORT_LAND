@@ -401,10 +401,10 @@ def make_excel_report(table: Table) -> Path:
     ws.center_horizontally()
     ws.repeat_rows(0, 1)
     ws.set_header(
-        f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
+        f"&LDCCSB DBA OCHS&CUnsigned Items {(datetime.datetime.now(CONST.TIMEZONE).date() - CONST.END_DATE).days}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
     )
     ws.set_footer(
-        f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date}&Rpage &P of &N"
+        f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date()}&Rpage &P of &N"
     )
 
     ws.merge_range(
@@ -465,10 +465,10 @@ def make_excel_report(table: Table) -> Path:
         df_ws.center_horizontally()
         df_ws.repeat_rows(0, 1)
         df_ws.set_header(
-            f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
+            f"&LDCCSB DBA OCHS&CUnsigned Items {(datetime.datetime.now(CONST.TIMEZONE).date() - CONST.END_DATE).days}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
         )
         df_ws.set_footer(
-            f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date}&Rpage &P of &N"
+            f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date()}&Rpage &P of &N"
         )
 
         df_ws.merge_range(

@@ -442,12 +442,29 @@ def make_excel_report(table: Table) -> Path:
         },
     )
 
+    ws.conditional_format(
+        offset,
+        4,
+        offset + total_items,
+        4,
+        {
+            "type": "2_color_scale",
+            "min_type": "formula",
+            "min_value": f"=DATE({CONST.END_DATE:%Y,%m,%d})",
+            "min_color": "#FF5747",
+            "max_type": "formula",
+            "max_value": f"=DATE({CONST.START_DATE:%Y,%m,%d})",
+            "max_color": "#EFFAC7",
+        },
+    )
+
     ws.set_column(6, 16383, None, None, {"hidden": True})
     ws.autofit()
     ws.set_column_pixels(0, 0, 185)
     ws.set_column_pixels(4, 4, 95)
     ws.set_column_pixels(5, 5, 1)
     ws.freeze_panes(2, 0)
+    ws.set_tab_color("#433a3f")
 
     for df in table.to_polars().partition_by("provider_name"):
         df_offset: int = 0
@@ -502,6 +519,22 @@ def make_excel_report(table: Table) -> Path:
                     {"header": "Item Title"},
                     {"header": "Item Date", "format": date_format},
                 ],
+            },
+        )
+
+        df_ws.conditional_format(
+            df_offset,
+            4,
+            df_offset + max_row,
+            4,
+            {
+                "type": "2_color_scale",
+                "min_type": "formula",
+                "min_value": f"=DATE({CONST.END_DATE:%Y,%m,%d})",
+                "min_color": "#FF5747",
+                "max_type": "formula",
+                "max_value": f"=DATE({CONST.START_DATE:%Y,%m,%d})",
+                "max_color": "#F4FCD9",
             },
         )
 

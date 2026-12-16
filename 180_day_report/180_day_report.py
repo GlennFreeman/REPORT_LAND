@@ -13,6 +13,7 @@ import ibis
 import psutil
 import pydirectinput as pdi
 import pydoll
+import xlsxwriter
 from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
@@ -22,6 +23,8 @@ from pydoll import Chrome, ChromiumOptions, Tab
 from pydoll.browser.chromium.base import Browser
 from pydoll.elements.web_element import WebElement
 from pydoll.exceptions import BrowserNotRunning, ElementNotFound, WaitElementTimeout
+from xlsxwriter import Workbook
+from xlsxwriter.worksheet import Worksheet
 
 load_dotenv()
 
@@ -93,6 +96,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
 
 
 class TabNotFound(Exception): ...
+
+
+class ReportGenerationFailed(Exception): ...
 
 
 CONST: Final[_Constants] = _Constants()
@@ -365,6 +371,16 @@ def get_number_of_providers(table: Table) -> int:
 def get_number_of_items(table: Table) -> int:
     num: IntegerScalar = table.count()
     return int(cast(SupportsInt, num.execute()))
+
+
+def make_excel_report(table: Table) -> Path:
+    excel_path: Path = CONST.OUTPUT_DIR / f"{CONST.START_TIME} 180-day report.xlsx"
+    wb: Workbook = xlsxwriter.Workbook(excel_path)
+    ws: Worksheet = wb.add_worksheet("ALL")
+
+    if excel_path.exists():
+        return excel_path
+    raise ReportGenerationFailed("Excel report failed to generate.")
 
 
 async def main() -> None:

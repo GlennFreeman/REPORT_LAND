@@ -387,6 +387,9 @@ def make_excel_report(table: Table) -> Path:
     title_format.set_font_size(18)
     title_format.set_border()
 
+    date_format: Format = wb.add_format()
+    date_format.set_num_format("YYYY-MM-DD")
+
     ws: Worksheet = wb.add_worksheet("ALL")
     ws.merge_range(
         offset,
@@ -400,8 +403,11 @@ def make_excel_report(table: Table) -> Path:
     offset += 1
 
     data: pyarrow.Table = table.to_pyarrow()
-    headers: list[dict[str, str]] = [
-        {"header": name.replace("_", " ").title()} for name in data.column_names
+    headers = [
+        {"header": name.replace("_", " ").title(), "format": date_format}
+        if name == "item_date"
+        else {"header": name}
+        for name in data.column_names
     ]
     rows: list[tuple[str, str, str, str, date]] = list(
         zip(*[col.to_pylist() for col in data.columns])

@@ -422,7 +422,7 @@ def make_excel_report(table: Table) -> Path:
     headers: list[dict[str, str] | dict[str, str | Format]] = [
         {"header": name.replace("_", " ").title(), "format": date_format}
         if name == "item_date"
-        else {"header": name}
+        else {"header": name.replace("_", " ").title()}
         for name in data.column_names
     ]
     rows: list[tuple[str, str, str, str, date]] = list(

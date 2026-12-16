@@ -7,7 +7,7 @@ import zoneinfo
 from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
 from pathlib import Path
-from typing import Any, Final, SupportsInt, cast, final
+from typing import Final, SupportsInt, cast, final
 
 import ibis
 import psutil

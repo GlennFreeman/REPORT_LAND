@@ -397,6 +397,13 @@ def make_excel_report(table: Table) -> Path:
     date_format.set_num_format("YYYY-MM-DD")
 
     ws: Worksheet = wb.add_worksheet("ALL")
+    ws.center_horizontally()
+    ws.set_header(
+        f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
+    )
+    ws.set_footer(
+        f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date}&Rpage &P of &N"
+    )
     ws.merge_range(
         offset,
         0,
@@ -423,7 +430,12 @@ def make_excel_report(table: Table) -> Path:
         0,
         total_items + offset,
         len(table.columns) - 1,
-        {"name": "AllProviders", "data": rows, "columns": headers},
+        {
+            "name": "AllProviders",
+            "style": "Table Style Medium 15",
+            "data": rows,
+            "columns": headers,
+        },
     )
 
     ws.autofit()
@@ -444,6 +456,14 @@ def make_excel_report(table: Table) -> Path:
             )
         ).title()
         df_ws: Worksheet = wb.add_worksheet(provider_name)
+        df_ws.center_horizontally()
+        df_ws.set_header(
+            f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
+        )
+        df_ws.set_footer(
+            f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date}&Rpage &P of &N"
+        )
+
         df_ws.merge_range(
             df_offset,
             0,
@@ -462,6 +482,7 @@ def make_excel_report(table: Table) -> Path:
             max_col - 1,
             {
                 "name": provider_name.replace(" ", ""),
+                "style": "Table Style Medium 15",
                 "data": df.rows(),
                 "columns": [
                     {"header": "Provider Name"},

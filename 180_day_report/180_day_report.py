@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
 from email.message import EmailMessage
 from pathlib import Path
+from smtplib import SMTPException
 from typing import Final, SupportsInt, cast, final
 
 import ibis
@@ -653,7 +654,7 @@ def email_report(
             )
             results.append(res)
         print(f"{results}")
-    except smtplib.SMTPException as e:
+    except SMTPException as e:
         # Catches protocol errors (wrong passwords, invalid email addresses, etc.)
         print(f"SMTP protocol error: {e}")
     except OSError as e:

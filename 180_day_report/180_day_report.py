@@ -445,13 +445,13 @@ def make_excel_report(table: Table) -> Path:
             f"Unsigned Items 180-day Report: {provider_name}",
             title_format,
         )
-        ws.write(df_offset, 4, f"Total: {max_row}", title_format)
+        df_ws.write(df_offset, 4, f"Total: {max_row}", title_format)
         df_offset += 1
 
-        ws.add_table(
+        df_ws.add_table(
             df_offset,
             0,
-            max_row + df_offset - 1,
+            max_row + df_offset,
             max_col - 1,
             {
                 "name": provider_name.replace(" ", ""),

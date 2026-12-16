@@ -9,10 +9,10 @@ import smtplib
 import zoneinfo
 from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
-from email.message import EmailMessage
+from email.message import EmailMessage, MIMEPart
 from pathlib import Path
 from smtplib import SMTPException
-from typing import Final, SupportsInt, cast, final
+from typing import Any, Final, SupportsInt, cast, final
 
 import dotenv
 import ibis
@@ -618,7 +618,7 @@ def email_report(
         subtype="html",
     )
 
-    html_part = message.get_body(preferencelist=("html",))
+    html_part: MIMEPart[Any, Any] | None = message.get_body(preferencelist=("html",))
     if html_part is not None:
         with (CONST.INPUT_DIR / "logo.png").open("rb") as image:
             html_part.add_related(
@@ -661,7 +661,7 @@ def email_report(
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        report_files: list[Path] = await get_files_from_amd(browser, True)
+        report_files: list[Path] = await get_files_from_amd(browser)
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)

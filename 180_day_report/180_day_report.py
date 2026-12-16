@@ -397,6 +397,7 @@ def make_excel_report(table: Table) -> Path:
     date_format.set_num_format("YYYY-MM-DD")
 
     ws: Worksheet = wb.add_worksheet("ALL")
+    ws.set_default_row(hide_unused_rows=True)
     ws.set_landscape()
     ws.center_horizontally()
     ws.repeat_rows(0, 1)
@@ -441,9 +442,11 @@ def make_excel_report(table: Table) -> Path:
         },
     )
 
+    ws.set_column(6, 16383, None, None, {"hidden": True})
     ws.autofit()
-    ws.set_column_pixels(4, 4, 95)
     ws.set_column_pixels(0, 0, 185)
+    ws.set_column_pixels(4, 4, 95)
+    ws.set_column_pixels(5, 5, 1)
     ws.freeze_panes(2, 0)
 
     for df in table.to_polars().partition_by("provider_name"):
@@ -461,6 +464,7 @@ def make_excel_report(table: Table) -> Path:
             )
         ).title()
         df_ws: Worksheet = wb.add_worksheet(provider_name)
+        df_ws.set_default_row(hide_unused_rows=True)
         df_ws.set_landscape()
         df_ws.center_horizontally()
         df_ws.repeat_rows(0, 1)
@@ -501,9 +505,11 @@ def make_excel_report(table: Table) -> Path:
             },
         )
 
+        df_ws.set_column(6, 16383, None, None, {"hidden": True})
         df_ws.autofit()
-        df_ws.set_column_pixels(4, 4, 95)
         df_ws.set_column_pixels(0, 0, 185)
+        df_ws.set_column_pixels(4, 4, 95)
+        df_ws.set_column_pixels(5, 5, 1)
         df_ws.freeze_panes(2, 0)
 
     wb.close()

@@ -387,6 +387,12 @@ def make_excel_report(table: Table) -> Path:
     title_format.set_font_size(18)
     title_format.set_border()
 
+    total_format: Format = wb.add_format()
+    total_format.set_bold()
+    total_format.set_font_size(18)
+    total_format.set_border()
+    total_format.set_align("right")
+
     date_format: Format = wb.add_format()
     date_format.set_num_format("YYYY-MM-DD")
 
@@ -399,7 +405,7 @@ def make_excel_report(table: Table) -> Path:
         "Unsigned Items 180-day Report: All Providers",
         title_format,
     )
-    ws.write(offset, 4, f"Total: {total_items}", title_format)
+    ws.write(offset, 4, f"Total: {total_items}", total_format)
     offset += 1
 
     data: pyarrow.Table = table.to_pyarrow()
@@ -421,6 +427,7 @@ def make_excel_report(table: Table) -> Path:
     )
 
     ws.autofit()
+    ws.set_column_pixels(4, 4, 100)
 
     for df in table.to_polars().partition_by("provider_name"):
         df_offset: int = 0
@@ -445,7 +452,7 @@ def make_excel_report(table: Table) -> Path:
             f"Unsigned Items 180-day Report: {provider_name}",
             title_format,
         )
-        df_ws.write(df_offset, 4, f"Total: {max_row}", title_format)
+        df_ws.write(df_offset, 4, f"Total: {max_row}", total_format)
         df_offset += 1
 
         df_ws.add_table(
@@ -467,6 +474,7 @@ def make_excel_report(table: Table) -> Path:
         )
 
         df_ws.autofit()
+        df_ws.set_column_pixels(4, 4, 100)
 
     wb.close()
     if excel_path.exists():

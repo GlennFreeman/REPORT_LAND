@@ -397,6 +397,7 @@ def make_excel_report(table: Table) -> Path:
     date_format.set_num_format("YYYY-MM-DD")
 
     ws: Worksheet = wb.add_worksheet("ALL")
+    ws.set_landscape()
     ws.center_horizontally()
     ws.set_header(
         f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"
@@ -404,6 +405,7 @@ def make_excel_report(table: Table) -> Path:
     ws.set_footer(
         f"&LGenerated: {datetime.datetime.now(CONST.TIMEZONE).date}&Rpage &P of &N"
     )
+
     ws.merge_range(
         offset,
         0,
@@ -456,6 +458,7 @@ def make_excel_report(table: Table) -> Path:
             )
         ).title()
         df_ws: Worksheet = wb.add_worksheet(provider_name)
+        df_ws.set_landscape()
         df_ws.center_horizontally()
         df_ws.set_header(
             f"&LDCCSB DBA OCHS&CUnsigned Items {CONST.END_DATE - CONST.START_DATE}-day Report {CONST.START_DATE:%m/%d/%Y} - {CONST.END_DATE:%m/%d/%Y} &RProvider: &A"

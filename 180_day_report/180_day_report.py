@@ -601,7 +601,7 @@ def email_report(
         f"""
     <html>
     <h1>📝Unsigned Items 180-day Report {CONST.START_TIME}</h1>
-    <p>Date Range: {CONST.START_DATE} through {CONST.END_DATE}</>
+    <p>Date Range: <b>{CONST.START_DATE}</b> through <b>{CONST.END_DATE}</b></p>
     <p>Number of providers: <b>{number_of_providers}</b>
     <p>Number of items: <b>{number_of_items}</b>
     <hr/>

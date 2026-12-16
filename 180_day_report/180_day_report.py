@@ -379,7 +379,9 @@ def make_excel_report(table: Table) -> Path:
     total_items: int = get_number_of_items(table)
     offset: int = 0
 
-    excel_path: Path = CONST.OUTPUT_DIR / f"{CONST.START_TIME} 180-day report.xlsx"
+    excel_path: Path = (
+        CONST.OUTPUT_DIR / f"Unsigned Items 180-day report {CONST.START_TIME}.xlsx"
+    )
     wb: Workbook = xlsxwriter.Workbook(excel_path)
 
     title_format: Format = wb.add_format()

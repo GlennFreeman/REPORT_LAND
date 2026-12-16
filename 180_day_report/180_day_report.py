@@ -144,7 +144,7 @@ def initialize_browser_options() -> ChromiumOptions:
 
 
 async def find_tab_by_url(
-    browser: Browser, url: str, attempts: int, delay: float
+    browser: Browser, url: str, attempts: int = 5, delay: float = 1.0
 ) -> Tab:
     for i in range(attempts):
         for t in await browser.get_opened_tabs():

@@ -399,11 +399,11 @@ def make_excel_report(table: Table) -> Path:
         "Unsigned Items 180-day Report: All Providers",
         title_format,
     )
-    ws.write(0, 4, f"Total: {total_items}", title_format)
+    ws.write(offset, 4, f"Total: {total_items}", title_format)
     offset += 1
 
     data: pyarrow.Table = table.to_pyarrow()
-    headers = [
+    headers: list[dict[str, str] | dict[str, str | Format]] = [
         {"header": name.replace("_", " ").title(), "format": date_format}
         if name == "item_date"
         else {"header": name}
@@ -417,10 +417,56 @@ def make_excel_report(table: Table) -> Path:
         0,
         total_items + offset,
         len(table.columns) - 1,
-        {"data": rows, "columns": headers},
+        {"name": "AllProviders", "data": rows, "columns": headers},
     )
 
     ws.autofit()
+
+    for df in table.to_polars().partition_by("provider_name"):
+        df_offset: int = 0
+        max_row, max_col = df.shape
+        provider_name: str = (
+            " ".join(
+                reversed(
+                    [
+                        x
+                        for x in df.row(0, named=True)["provider_name"].partition(",")
+                        if x != ","
+                    ]
+                )
+            )
+        ).title()
+        df_ws: Worksheet = wb.add_worksheet(provider_name)
+        df_ws.merge_range(
+            df_offset,
+            0,
+            df_offset,
+            3,
+            f"Unsigned Items 180-day Report: {provider_name}",
+            title_format,
+        )
+        ws.write(df_offset, 4, f"Total: {max_row}", title_format)
+        df_offset += 1
+
+        ws.add_table(
+            df_offset,
+            0,
+            max_row + df_offset - 1,
+            max_col - 1,
+            {
+                "name": provider_name.replace(" ", ""),
+                "data": df.rows(),
+                "columns": [
+                    {"header": "Provider Name"},
+                    {"header": "Client Name"},
+                    {"header": "Item Type"},
+                    {"header": "Item Title"},
+                    {"header": "Item Date", "format": date_format},
+                ],
+            },
+        )
+
+        df_ws.autofit()
 
     wb.close()
     if excel_path.exists():

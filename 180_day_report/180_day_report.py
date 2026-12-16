@@ -381,15 +381,17 @@ def ingest_files(con: BaseBackend, files: Sequence[Path]) -> Table:
 
 
 def get_number_of_providers(table: Table) -> int:
-    number_of_providers: IntegerScalar = table.provider_name.nunique()
+    num: IntegerScalar = table.provider_name.nunique()
+    number_of_providers: int = int(cast(SupportsInt, num.execute()))
     print(f"{number_of_providers = }")
-    return int(cast(SupportsInt, number_of_providers.execute()))
+    return number_of_providers
 
 
 def get_number_of_items(table: Table) -> int:
-    number_of_items: IntegerScalar = table.count()
+    num: IntegerScalar = table.count()
+    number_of_items: int = int(cast(SupportsInt, num.execute()))
     print(f"{number_of_items = }")
-    return int(cast(SupportsInt, number_of_items.execute()))
+    return number_of_items
 
 
 def make_excel_report(table: Table) -> Path:
@@ -654,7 +656,7 @@ def email_report(
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        report_files: list[Path] = await get_files_from_amd(browser)
+        report_files: list[Path] = await get_files_from_amd(browser, True)
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)

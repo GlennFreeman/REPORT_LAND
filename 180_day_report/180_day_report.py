@@ -14,13 +14,13 @@ from pathlib import Path
 from smtplib import SMTPException
 from typing import Final, SupportsInt, cast, final
 
+import dotenv
 import ibis
 import psutil
 import pyarrow
 import pydirectinput as pdi
 import pydoll
 import xlsxwriter
-from dotenv import load_dotenv
 from ibis.backends import BaseBackend
 from ibis.expr.api import Table
 from ibis.expr.types import IntegerScalar
@@ -33,7 +33,7 @@ from xlsxwriter import Workbook
 from xlsxwriter.format import Format
 from xlsxwriter.worksheet import Worksheet
 
-load_dotenv()
+dotenv.load_dotenv()
 
 
 # before constants as constants uses it for a const

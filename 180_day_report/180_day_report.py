@@ -583,8 +583,9 @@ def email_report(
     # 1. Plain-text fallback
     message.set_content(f"""
     📝Unsigned Items 180-day Report {CONST.START_TIME}
+    Date Range: {CONST.START_DATE} through {CONST.END_DATE}
     Number of providers: {number_of_providers}
-    <p>Number of items: {number_of_items}
+    Number of items: {number_of_items}
     ----------------------------------------------
     Be aware of the color scale:
     RED means the item is about to expire and needs immediate attention.
@@ -595,19 +596,26 @@ def email_report(
 
     # 2. Generate a unique Content-ID
     image_cid: str = email.utils.make_msgid()
+    print(f"{image_cid = }")
     message.add_alternative(
         f"""
     <html>
     <h1>📝Unsigned Items 180-day Report {CONST.START_TIME}</h1>
+    <p>Date Range: {CONST.START_DATE} through {CONST.END_DATE}</>
     <p>Number of providers: <b>{number_of_providers}</b>
     <p>Number of items: <b>{number_of_items}</b>
     <hr/>
     <h2>Be aware of the color scale:</h2>
-    <p style="background-color:{CONST.RED};"><b>RED</b> means the item is about to expire and needs immediate attention.</p>
-    <p style="background-color:{CONST.GREEN};"><b>GREEN</b> is still important as we want to work this report down to 0 providers and 0 items.</p>
+    <p style="background-color: {CONST.RED};"><b>RED</b> means the item is about to expire and needs immediate attention.</p>
+    <p style="background-color: {CONST.GREEN};"><b>GREEN</b> is still important as we want to work this report down to 0 providers and 0 items.</p>
     <hr/>
     <h3>ONE Community Health Solution IT Department</h3>
-    <img href={image_cid[1:-1]} alt="ONE Community Health Solution Logo"/>
+    <img
+        src=cid:{image_cid[1:-1]}
+        alt="ONE Community Health Solution Logo"
+        width="400"
+        style="width: 400px; max-width: 100%; height: auto; display: block;"
+    />
     </html>
     """,
         subtype="html",
@@ -620,7 +628,7 @@ def email_report(
                 image.read(),
                 maintype="image",
                 subtype="png",
-                cid=image_cid,
+                cid=image_cid[1:-1],
             )
 
     with excel_report.open("rb") as f:
@@ -656,14 +664,13 @@ def email_report(
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        report_files: list[Path] = await get_files_from_amd(browser, False)
+        report_files: list[Path] = await get_files_from_amd(browser, True)
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)
         number_of_items: int = get_number_of_items(table)
         excel_report: Path = make_excel_report(table)
         email_report(excel_report, number_of_providers, number_of_items)
-
     except ReportGenerationFailed as e:
         print(e)
     finally:

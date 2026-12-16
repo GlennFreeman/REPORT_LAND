@@ -374,13 +374,15 @@ def ingest_files(con: BaseBackend, files: Sequence[Path]) -> Table:
 
 
 def get_number_of_providers(table: Table) -> int:
-    num: IntegerScalar = table.provider_name.nunique()
-    return int(cast(SupportsInt, num.execute()))
+    number_of_providers: IntegerScalar = table.provider_name.nunique()
+    print(f"{number_of_providers = }")
+    return int(cast(SupportsInt, number_of_providers.execute()))
 
 
 def get_number_of_items(table: Table) -> int:
-    num: IntegerScalar = table.count()
-    return int(cast(SupportsInt, num.execute()))
+    number_of_items: IntegerScalar = table.count()
+    print(f"{number_of_items = }")
+    return int(cast(SupportsInt, number_of_items.execute()))
 
 
 def make_excel_report(table: Table) -> Path:
@@ -564,13 +566,13 @@ def make_excel_report(table: Table) -> Path:
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        report_files: list[Path] = await get_files_from_amd(browser, True)
-
+        report_files: list[Path] = await get_files_from_amd(browser)
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)
         number_of_items: int = get_number_of_items(table)
         excel_report: Path = make_excel_report(table)
+
     except ReportGenerationFailed as e:
         print(e)
     finally:

@@ -494,11 +494,7 @@ def make_excel_report(table: Table) -> Path:
         provider_name: str = (
             " ".join(
                 reversed(
-                    [
-                        x
-                        for x in df.row(0, named=True)["provider_name"].partition(",")
-                        if x != ","
-                    ]
+                    [x for x in df.row(0, named=True)["provider_name"].split(",", 1)]
                 )
             )
         ).title()

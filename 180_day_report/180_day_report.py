@@ -1,11 +1,15 @@
 import asyncio
 import datetime
+import email
+import email.utils
 import math
 import os
 import pathlib
+import smtplib
 import zoneinfo
 from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Final, SupportsInt, cast, final
 
@@ -64,6 +68,9 @@ class _Constants(Struct, frozen=True, kw_only=True):
     AMD_USERNAME: str = os.environ["AMD_USERNAME"]
     AMD_PASSWORD: str = os.environ["AMD_PASSWORD"]
     AMD_OFFICE_KEY: str = os.environ["AMD_OFFICE_KEY"]
+
+    RED: Final[str] = "#FF5747"
+    GREEN: Final[str] = "#EFFAC7"
 
     STMP_SERVER: Final[str] = os.environ["STMP_SERVER"]
     STMP_PORT: Final[int] = int(os.environ["STMP_PORT"])
@@ -463,10 +470,10 @@ def make_excel_report(table: Table) -> Path:
             "type": "2_color_scale",
             "min_type": "formula",
             "min_value": f"=DATE({CONST.END_DATE:%Y,%m,%d})",
-            "min_color": "#FF5747",
+            "min_color": CONST.RED,
             "max_type": "formula",
             "max_value": f"=DATE({CONST.START_DATE:%Y,%m,%d})",
-            "max_color": "#EFFAC7",
+            "max_color": CONST.GREEN,
         },
     )
 
@@ -543,10 +550,10 @@ def make_excel_report(table: Table) -> Path:
                 "type": "2_color_scale",
                 "min_type": "formula",
                 "min_value": f"=DATE({CONST.END_DATE:%Y,%m,%d})",
-                "min_color": "#FF5747",
+                "min_color": CONST.RED,
                 "max_type": "formula",
                 "max_value": f"=DATE({CONST.START_DATE:%Y,%m,%d})",
-                "max_color": "#F4FCD9",
+                "max_color": CONST.GREEN,
             },
         )
 
@@ -563,6 +570,87 @@ def make_excel_report(table: Table) -> Path:
     raise ReportGenerationFailed("Excel report failed to generate.")
 
 
+def email_report(
+    excel_report: Path, number_of_providers: int, number_of_items: int
+) -> None:
+    message: EmailMessage = email.message.EmailMessage()
+    message["From"] = CONST.STMP_SENDER
+    message["To"] = CONST.STMP_RECIVER
+    message["Subject"] = f"📝Unsigned Items 180-day Report {CONST.START_TIME}"
+
+    # 1. Plain-text fallback
+    message.set_content(f"""
+    📝Unsigned Items 180-day Report {CONST.START_TIME}
+    Number of providers: {number_of_providers}
+    <p>Number of items: {number_of_items}
+    ----------------------------------------------
+    Be aware of the color scale:
+    RED means the item is about to expire and needs immediate attention.
+    GREEN is still important as we want to work this report down to 0 providers and 0 items.
+    ----------------------------------------------
+    ONE Community Health Solution IT Department
+    """)
+
+    # 2. Generate a unique Content-ID
+    image_cid: str = email.utils.make_msgid()
+    message.add_alternative(
+        f"""
+    <html>
+    <h1>📝Unsigned Items 180-day Report {CONST.START_TIME}</h1>
+    <p>Number of providers: <b>{number_of_providers}</b>
+    <p>Number of items: <b>{number_of_items}</b>
+    <hr/>
+    <h2>Be aware of the color scale:</h2>
+    <p style="background-color:{CONST.RED};"><b>RED</b> means the item is about to expire and needs immediate attention.</p>
+    <p style="background-color:{CONST.GREEN};"><b>GREEN</b> is still important as we want to work this report down to 0 providers and 0 items.</p>
+    <hr/>
+    <h3>ONE Community Health Solution IT Department</h3>
+    <img href={image_cid[1:-1]} alt="ONE Community Health Solution Logo"/>
+    </html>
+    """,
+        subtype="html",
+    )
+
+    html_part = message.get_body(preferencelist=("html",))
+    if html_part is not None:
+        with (CONST.INPUT_DIR / "logo.png").open("rb") as image:
+            html_part.add_related(
+                image.read(),
+                maintype="image",
+                subtype="png",
+                cid=image_cid,
+            )
+
+    with excel_report.open("rb") as f:
+        message.add_attachment(
+            f.read(),
+            maintype="application",
+            subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            filename=excel_report.name,
+        )
+
+    try:
+        results: list[tuple[int, bytes] | dict[str, tuple[int, bytes]]] = []
+        with smtplib.SMTP(CONST.STMP_SERVER, CONST.STMP_PORT) as server:
+            res: tuple[int, bytes] = server.starttls()
+            results.append(res)
+            res: tuple[int, bytes] = server.login(
+                CONST.STMP_SENDER, CONST.STMP_PASSWORD
+            )
+            results.append(res)
+            res: dict[str, tuple[int, bytes]] = server.sendmail(
+                CONST.STMP_SENDER, CONST.STMP_RECIVER, message.as_string()
+            )
+            results.append(res)
+        print(f"{results}")
+    except smtplib.SMTPException as e:
+        # Catches protocol errors (wrong passwords, invalid email addresses, etc.)
+        print(f"SMTP protocol error: {e}")
+    except OSError as e:
+        # Catches connection problems (wrong port, offline, server timeout)
+        print(f"Network or connection error: {e}")
+
+
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
@@ -572,6 +660,7 @@ async def main() -> None:
         number_of_providers: int = get_number_of_providers(table)
         number_of_items: int = get_number_of_items(table)
         excel_report: Path = make_excel_report(table)
+        email_report(excel_report, number_of_providers, number_of_items)
 
     except ReportGenerationFailed as e:
         print(e)

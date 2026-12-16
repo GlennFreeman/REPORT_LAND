@@ -656,7 +656,7 @@ def email_report(
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        report_files: list[Path] = await get_files_from_amd(browser, True)
+        report_files: list[Path] = await get_files_from_amd(browser, False)
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)
         number_of_providers: int = get_number_of_providers(table)

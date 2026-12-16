@@ -444,6 +444,7 @@ def make_excel_report(table: Table) -> Path:
     ws.autofit()
     ws.set_column_pixels(4, 4, 95)
     ws.set_column_pixels(0, 0, 185)
+    ws.freeze_panes(2, 0)
 
     for df in table.to_polars().partition_by("provider_name"):
         df_offset: int = 0
@@ -503,6 +504,7 @@ def make_excel_report(table: Table) -> Path:
         df_ws.autofit()
         df_ws.set_column_pixels(4, 4, 95)
         df_ws.set_column_pixels(0, 0, 185)
+        df_ws.freeze_panes(2, 0)
 
     wb.close()
     if excel_path.exists():

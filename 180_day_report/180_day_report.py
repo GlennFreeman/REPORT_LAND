@@ -300,7 +300,15 @@ async def get_report_csvs(tab: Tab) -> list[Path]:
     return files
 
 
-async def get_files_from_amd(browser: Chrome) -> list[Path]:
+async def get_files_from_amd(browser: Chrome, use_old: bool = False) -> list[Path]:
+    if use_old:
+        report_files: list[Path] = sorted(
+            (f for f in CONST.INPUT_DIR.iterdir() if f.is_file()),
+            key=lambda f: f.stat().st_mtime,
+            reverse=True,
+        )[:3]
+        return report_files
+
     login_tab: Tab = await browser.start()
     await login_to_amd(login_tab)
 
@@ -556,12 +564,7 @@ def make_excel_report(table: Table) -> Path:
 async def main() -> None:
     try:
         browser: Chrome = pydoll.Chrome(initialize_browser_options())
-        # report_files: list[Path] = await get_files_from_amd(browser)
-        report_files: list[Path] = sorted(
-            (f for f in CONST.INPUT_DIR.iterdir() if f.is_file()),
-            key=lambda f: f.stat().st_mtime,
-            reverse=True,
-        )[:3]
+        report_files: list[Path] = await get_files_from_amd(browser, True)
 
         con: BaseBackend = initialize_ibis()
         table: Table = ingest_files(con, report_files)

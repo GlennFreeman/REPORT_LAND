@@ -7,10 +7,11 @@ import zoneinfo
 from collections.abc import Sequence
 from datetime import date, timedelta, tzinfo
 from pathlib import Path
-from typing import Final, SupportsInt, cast, final
+from typing import Any, Final, SupportsInt, cast, final
 
 import ibis
 import psutil
+import pyarrow
 import pydirectinput as pdi
 import pydoll
 import xlsxwriter
@@ -24,6 +25,7 @@ from pydoll.browser.chromium.base import Browser
 from pydoll.elements.web_element import WebElement
 from pydoll.exceptions import BrowserNotRunning, ElementNotFound, WaitElementTimeout
 from xlsxwriter import Workbook
+from xlsxwriter.format import Format
 from xlsxwriter.worksheet import Worksheet
 
 load_dotenv()
@@ -374,10 +376,47 @@ def get_number_of_items(table: Table) -> int:
 
 
 def make_excel_report(table: Table) -> Path:
+    total_items: int = get_number_of_items(table)
+    offset: int = 0
+
     excel_path: Path = CONST.OUTPUT_DIR / f"{CONST.START_TIME} 180-day report.xlsx"
     wb: Workbook = xlsxwriter.Workbook(excel_path)
-    ws: Worksheet = wb.add_worksheet("ALL")
 
+    title_format: Format = wb.add_format()
+    title_format.set_bold()
+    title_format.set_font_size(18)
+    title_format.set_border()
+
+    ws: Worksheet = wb.add_worksheet("ALL")
+    ws.merge_range(
+        offset,
+        0,
+        offset,
+        3,
+        "Unsigned Items 180-day Report: All Providers",
+        title_format,
+    )
+    ws.write(0, 4, f"Total: {total_items}", title_format)
+    offset += 1
+
+    data: pyarrow.Table = table.to_pyarrow()
+    headers: list[dict[str, str]] = [
+        {"header": name.replace("_", " ").title()} for name in data.column_names
+    ]
+    rows: list[tuple[str, str, str, str, date]] = list(
+        zip(*[col.to_pylist() for col in data.columns])
+    )
+    ws.add_table(
+        offset,
+        0,
+        total_items + offset,
+        len(table.columns) - 1,
+        {"data": rows, "columns": headers},
+    )
+
+    ws.autofit()
+
+    wb.close()
     if excel_path.exists():
         return excel_path
     raise ReportGenerationFailed("Excel report failed to generate.")
@@ -398,6 +437,8 @@ async def main() -> None:
         number_of_providers: int = get_number_of_providers(table)
         number_of_items: int = get_number_of_items(table)
         excel_report: Path = make_excel_report(table)
+    except ReportGenerationFailed as e:
+        print(e)
     finally:
         try:
             if con:
